@@ -9,11 +9,11 @@ import {
 } from "vitest";
 import {
   assertFails,
-  assertSucceeds,
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import type {
+  Firestore as ModularFirestore,
   DocumentReference,
   DocumentSnapshot,
   Transaction,
@@ -31,7 +31,6 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import type { Firestore as ModularFirestore } from "firebase/firestore";
 import {
   FinancialTransactionDependencies,
   runFinancialDeletion,

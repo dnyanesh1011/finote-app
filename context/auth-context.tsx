@@ -36,7 +36,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     navigateBasedOnAuth();
-  }, [initializing, user]);
+  }, [initializing, user, router]);
 
   // Handle normal sign in status change
   useEffect(() => {
@@ -73,9 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         setUser(null);
       }
-      if (initializing) {
-        setInitializing(false);
-      }
+      setInitializing(false);
     });
     return () => unsubscribe();
   }, []);

@@ -12,7 +12,6 @@ import {
 import { z } from "zod";
 import { ResponseType, TransactionType } from "@/types";
 import {
-  LEGACY_CURRENCY_CODE,
   isCloudinarySecureUrl,
   majorToMinorUnits,
   minorUnitsToMajor,

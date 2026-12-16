@@ -81,7 +81,6 @@ export const uploadFileToCloudinary = async (
   } catch {
     return { success: false, msg: "Cloudinary image upload failed." };
   }
-  return { success: false, msg: "Select a valid image." };
 };
 
 export const getProfileImage = (file: any) => {

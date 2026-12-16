@@ -1,8 +1,6 @@
-import { firestore } from "@/config/firebase";
-import { auth } from "@/config/firebase";
+import { firestore, auth } from "@/config/firebase";
 import { doc, updateDoc } from "firebase/firestore";
-import { UserDataType } from "../types";
-import { ResponseType } from "../types";
+import { UserDataType, ResponseType } from "../types";
 import { uploadFileToCloudinary } from "./images-service";
 import { ensureUserProfile } from "./user-profile";
 

@@ -1,0 +1,88 @@
+import React, { ReactNode } from "react";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
+import { Button } from "./controls";
+import { enter } from "./motion";
+import { Label, useColors, useLayout } from "./theme";
+import { elevation, radius, space } from "./tokens";
+
+export function Screen({ children }: React.PropsWithChildren) {
+  const c = useColors();
+  const { contentWidth } = useLayout();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.canvas }}>
+      <View style={{ flex: 1, width: "100%", maxWidth: contentWidth, alignSelf: "center" }}>
+        {children}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+export function Header({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+      <Label accessibilityRole="header" variant="heading" style={{ flex: 1 }}>{title}</Label>
+      {action}
+    </View>
+  );
+}
+
+export function Skeleton({ label = "Loading" }: { label?: string }) {
+  const c = useColors();
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }}
+      accessibilityLabel={label} style={{ padding: space.lg, gap: space.sm, backgroundColor: c.surface,
+        borderRadius: radius.md }}>
+      {[60, 35].map(width => <View key={width} style={{ width: `${width}%`, height: 16,
+        borderRadius: radius.sm, backgroundColor: c.raised }} />)}
+    </View>
+  );
+}
+
+export function EmptyState({ title, hint }: { title: string; hint: string }) {
+  return (
+    <View style={{ padding: space.xl, alignItems: "center", gap: space.sm }}>
+      <Label variant="label">{title}</Label>
+      <Label tone="muted" style={{ textAlign: "center" }}>{hint}</Label>
+    </View>
+  );
+}
+
+export function ErrorState({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <View style={{ gap: space.md }}>
+      <Label accessibilityRole="alert" accessibilityLiveRegion="polite" tone="expense">{message}</Label>
+      <Button secondary label="Try again" onPress={retry} />
+    </View>
+  );
+}
+
+type Overlay = React.PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>;
+
+export function ModalContainer({ visible, title, onClose, children, sheet }: Overlay & { sheet?: boolean }) {
+  const c = useColors();
+  return (
+    <Modal transparent visible={visible} onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{ flex: 1, backgroundColor: c.veil }}>
+        <Pressable accessible={false} onPress={onClose} style={StyleSheet.absoluteFill} />
+        <SafeAreaView pointerEvents="box-none" style={{ flex: 1, justifyContent: sheet ? "flex-end" : "center",
+          alignItems: "center", paddingHorizontal: sheet ? 0 : space.lg }}>
+          <Animated.View accessibilityViewIsModal entering={enter}
+            style={[elevation.floating, { width: "100%", maxWidth: sheet ? 640 : 440,
+              maxHeight: "90%", backgroundColor: c.surface, borderRadius: radius.lg,
+              padding: space.xl, gap: space.lg }]}>
+            <Header title={title} />
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>{children}</ScrollView>
+            <Button secondary label="Close" onPress={onClose} />
+          </Animated.View>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+export function BottomSheet(props: Overlay) {
+  return <ModalContainer {...props} sheet />;
+}
