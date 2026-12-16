@@ -1,3 +1,4 @@
+import { usePreferences } from "@/context/preferences";
 import * as Haptics from "expo-haptics";
 import type React from "react";
 import {
@@ -30,8 +31,11 @@ const Button = ({
 	onPress,
 	...props
 }: ButtonProps) => {
+	const preferences = usePreferences();
 	const handlePress = (event: any) => {
-		Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+		if (preferences?.haptics !== false && !preferences?.reduceMotion && !preferences?.systemReduced) {
+			void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+		}
 		if (onPress) {
 			onPress(event);
 		}

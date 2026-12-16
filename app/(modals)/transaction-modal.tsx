@@ -1,7 +1,7 @@
+import { usePreferences, useVisibility } from "@/context/preferences"
 import BackButton from "@/components/back-button"
 import ButtonComponent from "@/components/button"
 import HeaderComponent from "@/components/header"
-import ImageUpload from "@/components/image-upload"
 import ModalWrapper from "@/components/modal-wrapper"
 import TextInputComponent from "@/components/text-input"
 import Typo from "@/components/typo"
@@ -42,6 +42,8 @@ import {
 import { Dropdown } from "react-native-element-dropdown"
 
 const TransactionModal = () => {
+  const { hidden } = useVisibility()
+  const locale = usePreferences()?.locale
   const { user } = useAuth()
   const oldTransaction: any = useLocalSearchParams()
   const [transaction, setTransactionData] = useState<TransactionType>({
@@ -249,7 +251,7 @@ const TransactionModal = () => {
               selectedTextStyle={styles.dropDownSelectedText}
               iconStyle={styles.dropDownIcon}
               data={wallets?.map((wallet) => ({
-                label: `${wallet?.name} (${amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" })})`,
+                label: hidden ? wallet.name : `${wallet?.name} (${amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" }, locale)})`,
                 value: wallet?.id,
               }))}
               maxHeight={300}
@@ -390,22 +392,10 @@ const TransactionModal = () => {
               <Typo color={colors.neutral200} size={16}>
                 Receipt
               </Typo>
-              <Typo color={colors.neutral500} size={14}>
-                {" "}
-                (Optional)
-              </Typo>
             </View>
-            {/* Image input */}
-            <ImageUpload
-              file={transaction.image}
-              onSelect={(file) =>
-                setTransactionData({ ...transaction, image: file })
-              }
-              onClear={() =>
-                setTransactionData({ ...transaction, image: null })
-              }
-              placeholder="Add an image"
-            />
+            <Typo color={colors.neutral350} size={14}>
+              {transaction.image ? "Existing receipt retained." : "Uploads unavailable pending private storage."}
+            </Typo>
           </View>
         </ScrollView>
       </View>

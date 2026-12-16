@@ -23,20 +23,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const authGeneration = useRef(0);
   const router = useRouter();
 
-  // Handle navigation based on authentication state
+  const uid = user?.uid;
   useEffect(() => {
-    if (initializing) return;
-
-    const navigateBasedOnAuth = async () => {
-      if (user) {
-        router.replace("/(tabs)");
-      } else {
-        router.replace("/(auth)/welcome");
-      }
-    };
-
-    navigateBasedOnAuth();
-  }, [initializing, user, router]);
+    if (!initializing) router.replace(uid ? "/(tabs)" : "/(auth)/welcome");
+  }, [initializing, uid, router]);
 
   // Handle normal sign in status change
   useEffect(() => {

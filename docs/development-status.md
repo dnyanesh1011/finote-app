@@ -1,16 +1,30 @@
 # Finote handover · 2026-12-16
 
-**Android pilot NO-GO.** Phase 2C implemented locally. Wait for explicit Phase 2D approval. All production gates below remain in place.
+**Android pilot NO-GO.** Phase 2D implemented locally. Wait for explicit Phase 2E approval. All production gates below remain in place.
+
+## Phase 2D evidence
+
+The final demo-finote emulator run passed 102/102 tests across 15 files, including 85 prior tests and 17 new cases. Coverage includes hydration, account isolation, masking, search and rate lifecycles, mocked local storage exports, CSV safety and financial utility arithmetic.
+
+The verified Phase 2C checkpoint is 7f78d19. Phase 2D remains uncommitted. [Profile, preferences, utilities and device verification](profile-settings-utilities.md) documents the architecture, CSV boundaries, calculator assumptions and test commands. The new account preview is isolated from Firebase and uses separate local preference keys. English remains the only supported language. No notification, account deletion, biometric, sync or private delivery infrastructure was added.
+
+TypeScript and strict ESLint passed. Expo SDK 54.0.38 remains compatible and Doctor passed 18/18. Local Android development JS and production Hermes exports passed. The production bundle excluded preview launchers and sample markers. Existing Expo file-system 19.0.24 is now a direct dependency. Physical verification is pending. WSL ADB listed no device. No native performance claims.
+
+### Proposed Phase 2E · pending approval
+
+1. Capture physical Android baselines with all synthetic preview roots, including TalkBack, large text, cold start, low-motion and haptic behavior.
+2. Refine press timing, focus restoration, keyboard dismissal, modal transitions and interrupted interactions based on those findings. Keep recycled rows free of entrance animations.
+3. Verify local CSV saving and account transitions in an isolated Android test build. Compare frame timing and memory before and after, then repeat the full regression suite and production preview-exclusion checks.
 
 ## Phase 2C evidence
 
-Checkpoint daedcd7 records only Phase 2B. Wallet and Statistics remain uncommitted. [Verification and Android instructions](wallet-statistics.md) cover the shared wallet listener, focused history and reporting queries, local filters, v2 currency isolation, UTC boundaries and synthetic previews.
+Checkpoint daedcd7 records only Phase 2B. Wallet and Statistics were subsequently committed as 7f78d19. [Verification and Android instructions](wallet-statistics.md) cover the shared wallet listener, focused history and reporting queries, local filters, v2 currency isolation, UTC boundaries and synthetic previews.
 
 - 85/85 tests across 11 files, including the previous 69 tests and 16 additional cases. TypeScript passed. ESLint passed with zero errors and zero warnings.
 - SDK 54 dependencies compatible. Expo Doctor 18/18. Android development JS and production Hermes exported locally. Production contained report labels and excluded the fixture launcher and sample markers.
 - Synthetic tests cover preparation, mocked React rendering and listener cleanup. Android hardware, native performance, TalkBack and interactive save/delete verification are still pending. No new packages, Firebase configuration, financial writes or deployments.
 
-### Proposed Phase 2D · pending approval
+### Original Phase 2D plan
 
 1. Finish isolated Android checks for Home, Wallet and Statistics, including form behavior and accessibility.
 2. Adopt the design system for Profile and Settings. Preserve authentication, session handling and existing profile-service contracts.

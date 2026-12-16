@@ -1,4 +1,5 @@
-import React, { memo, useCallback, useMemo, useState } from "react";
+import { useAppearance, useVisibility, usePreferences } from "@/context/preferences";
+import React, { memo, useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
@@ -28,8 +29,9 @@ const Card = memo(function Card({ wallet, hidden, select }: {
   const c = useColors();
   const currency = walletCurrency(wallet);
   const image = typeof wallet.image === "string" && isCloudinarySecureUrl(wallet.image);
+  const locale = usePreferences()?.locale;
   const balance = hidden ? "Hidden" : currency ?
-    amountText({ minor: wallet.amountMinorUnits!, currency }) : "Currency unconfirmed";
+    amountText({ minor: wallet.amountMinorUnits!, currency }, locale) : "Currency unconfirmed";
   return <View style={{ marginBottom: space.sm }}>
     <Tile label={wallet.name + ", " + balance + ", view history"} onPress={() => select(wallet.id)}>
       <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
@@ -49,13 +51,13 @@ const Card = memo(function Card({ wallet, hidden, select }: {
 
 const walletKey = (wallet: Wallet) => wallet.id;
 export function Wallets(props: Props) {
-  const [scheme, change] = useState<Scheme>("dark");
+  const { scheme, change } = useAppearance();
   return <ThemeProvider scheme={scheme}><Content {...props} scheme={scheme} change={change} /></ThemeProvider>;
 }
 
 function Content({ wallets, history, selected, select, form, edit, scheme, change }:
   Props & { scheme: Scheme; change: (mode: Scheme) => void }) {
-  const [hidden, hide] = useState(false);
+  const { hidden, setHidden: hide } = useVisibility();
   const c = useColors();
   const summary = useMemo(() => walletSummary(selected ? [selected] : wallets.data), [selected, wallets.data]);
   const items = useMemo(() => selected ? historyFor(history.data, selected) : [], [history.data, selected]);
@@ -74,7 +76,7 @@ function Content({ wallets, history, selected, select, form, edit, scheme, chang
         <FinancialCard key={currency} title={selected ? "Wallet balance" : "Confirmed total"}
           minor={balance} currency={currency} hidden={hidden}
           action={!index && <IconButton label={hidden ? "Show balances" : "Hide balances"}
-            icon={<Visibility size={22} color={c.accent} />} onPress={() => hide(v => !v)} />}>
+            icon={<Visibility size={22} color={c.accent} />} onPress={() => hide(!hidden)} />}>
           <Label variant="caption" tone="muted">{currency} · All time</Label>
           {!hidden && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
             <View style={{ flexGrow: 1, flexShrink: 1 }}><Label variant="caption">Income</Label>

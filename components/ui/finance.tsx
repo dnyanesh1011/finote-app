@@ -1,3 +1,4 @@
+import { usePreferences, useVisibility } from "@/context/preferences";
 import React, { memo, ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -6,8 +7,14 @@ import { amountText, MoneyProps } from "./amount";
 import { Label, useColors, useLayout } from "./theme";
 import { radius, space } from "./tokens";
 
+function useFormattedAmount(amount: MoneyProps) {
+  const { hidden } = useVisibility();
+  const locale = usePreferences()?.locale;
+  return hidden ? "Hidden" : amountText(amount, locale);
+}
+
 export function Money({ large, ...props }: MoneyProps & { large?: boolean }) {
-  const text = amountText(props);
+  const text = useFormattedAmount(props);
   return (
     <Label variant={large ? "display" : "label"} tone={props.direction ?? "ink"}
       accessibilityLabel={props.direction ? props.direction + " " + text : text}
@@ -39,10 +46,11 @@ export const TransactionRow = memo(function TransactionRow({ title, detail, icon
   MoneyProps & { direction: "income" | "expense"; title: string; detail: string;
     icon: ReactNode; onPress: () => void }) {
   const c = useColors();
+  const text = useFormattedAmount(amount);
   const { stacked } = useLayout();
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
-      accessibilityLabel={[title, detail, amount.direction, amountText(amount)].join(", ")}
+      accessibilityLabel={[title, detail, amount.direction, text].join(", ")}
       style={({ pressed }) => ({ backgroundColor: pressed ? c.raised : c.surface,
         padding: space.lg, borderRadius: radius.md, flexDirection: "row", gap: space.md, alignItems: "center" })}>
       <View style={{ padding: space.md, borderRadius: radius.pill, backgroundColor: c.raised }}>{icon}</View>

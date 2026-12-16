@@ -4,6 +4,7 @@ import { enter, exit, reflow, usePressFeedback } from "../components/ui/motion";
 const motion = vi.hoisted(() => ({
   reduced: true, spring: vi.fn(value => value), tick: vi.fn(async () => {}),
 }));
+vi.mock("@/context/preferences", () => ({ usePreferences: () => motion.preferences }));
 vi.mock("expo-haptics", () => ({ selectionAsync: motion.tick }));
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("react-native-reanimated", () => {
@@ -30,4 +31,10 @@ it("respects system motion settings for transitions, presses and selection feedb
   normal.tick();
   expect(motion.spring.mock.calls.map(([scale]) => scale)).toEqual([0.97, 1]);
   expect(motion.tick).toHaveBeenCalledOnce();
+  motion.preferences = { haptics: false };
+  usePressFeedback().tick();
+  expect(motion.tick).toHaveBeenCalledOnce();
+  motion.preferences = { haptics: true, reduceMotion: true };
+  usePressFeedback().press(true);
+  expect(motion.spring).toHaveBeenCalledTimes(2);
 });

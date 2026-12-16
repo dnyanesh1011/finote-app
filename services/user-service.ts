@@ -1,7 +1,6 @@
 import { firestore, auth } from "@/config/firebase";
 import { doc, updateDoc } from "firebase/firestore";
 import { UserDataType, ResponseType } from "../types";
-import { uploadFileToCloudinary } from "./images-service";
 import { ensureUserProfile } from "./user-profile";
 
 export const updateUser = async (
@@ -20,20 +19,7 @@ export const updateUser = async (
       image: null,
     });
 
-    const data = { ...updatedData };
-    if (data.image && data.image?.uri) {
-      const imageUploadRes = await uploadFileToCloudinary(
-        data.image,
-        "expense-tracker-users"
-      );
-      if (!imageUploadRes.success) {
-        return {
-          success: false,
-          msg: imageUploadRes.msg || "Failed to upload image.",
-        };
-      }
-      data.image = imageUploadRes.data;
-    }
+    const data = { name: updatedData.name.trim() };
     const docRef = doc(firestore, "users", uid);
     await updateDoc(docRef, data);
     return { success: true, msg: "Updated Successfully" };

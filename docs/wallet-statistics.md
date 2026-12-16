@@ -2,7 +2,7 @@
 
 ## Checkpoint and focused review
 
-daedcd7 records 21 reviewed Phase 2B files on cd1476a. The committed tree matched the staged tree, with a clean worktree afterward. Credentials, environment files, exports, inventories, backups and generated bundles were excluded. No remote push. Phase 2C is a separate, uncommitted worktree change.
+daedcd7 records 21 reviewed Phase 2B files on cd1476a. The committed tree matched the staged tree, with a clean worktree afterward. Credentials, environment files, exports, inventories, backups and generated bundles were excluded. No remote push. Phase 2C was subsequently committed as 7f78d19.
 
 | Before | Phase 2C decision |
 | --- | --- |

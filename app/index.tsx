@@ -1,16 +1,10 @@
 import { StyleSheet, View, Image } from "react-native";
-import { colors } from "../constants/theme";
+import { useColors } from "@/components/ui/theme";
 
 const Index = () => {
-  // const router = useRouter();
-  // useEffect(() => {
-  //   setTimeout(() => {
-  //     router.push("/auth/welcome");
-  //   }, 2000);
-  // }, []);
-
+  const c = useColors();
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: c.canvas }]}>
       <Image
         style={styles.logo}
         source={require("../public/images/splash-icon.png")}
@@ -27,7 +21,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: colors.neutral900,
   },
   logo: {
     height: "20%",

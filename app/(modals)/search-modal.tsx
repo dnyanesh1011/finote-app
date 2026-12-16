@@ -1,124 +1,16 @@
-import BackButton from "@/components/back-button"
-import HeaderComponent from "@/components/header"
-import ModalWrapper from "@/components/modal-wrapper"
-import TextInput from "@/components/text-input"
-import Typo from "@/components/typo"
-import { colors, spacingX, spacingY } from "@/constants/theme"
-import { TransactionType } from "@/types"
-import { scale } from "@/utils/styling"
-import React, { useMemo, useState } from "react"
-import { ScrollView, StyleSheet, View } from "react-native"
+import React from "react";
+import { useIsFocused } from "@react-navigation/native";
+import { Search } from "@/components/discovery";
+import { useAuth } from "@/context/auth-context";
+import { useWallets } from "@/context/wallet-feed";
+import { page } from "@/services/local-export";
+import { back } from "@/utils/account-routes";
+import { openActivity } from "@/utils/open-activity";
 
-import { TransactionList } from "@/components/transaction-list"
-import { useAuth } from "@/context/auth-context"
-import { useFirestoreData } from "@/hooks/use-firestore-data"
-import { orderBy, where } from "firebase/firestore"
-
-const SearchModal = () => {
-  const { user } = useAuth()
-
-  const [search, setSearch] = useState("")
-
-  const constraints = useMemo(
-    () =>
-      user?.uid
-        ? [where("uid", "==", user.uid), orderBy("date", "desc")]
-        : [],
-    [user?.uid],
-  )
-  const {
-    data: allTransactions,
-    error,
-    loading,
-  } = useFirestoreData<TransactionType>(
-    "transactions",
-    constraints,
-    Boolean(user?.uid),
-  )
-
-  // console.log("Total transactions: ", allTransactions.length);
-
-  const filteredTransactions = allTransactions.filter((item) => {
-    if (search.length > 1) {
-      if (
-        item.category?.toLowerCase()?.includes(search?.toLowerCase()) ||
-        item.type?.toLowerCase()?.includes(search?.toLowerCase()) ||
-        item.description?.toLowerCase()?.includes(search?.toLowerCase())
-      ) {
-        return true
-      } else {
-        return false
-      }
-    }
-    return true
-  })
-
-  return (
-    <ModalWrapper bg={colors.neutral900}>
-      <View style={styles.container}>
-        <HeaderComponent
-          title={"Search"}
-          leftIcon={<BackButton />}
-          style={{ marginBottom: spacingY._10 }}
-        />
-
-        {/* Form */}
-        {/* inputContainer */}
-        <View style={styles.inputContainer}>
-          <TextInput
-            placeholder="Search transaction or wallet"
-            value={search}
-            placeholderTextColor={colors.neutral400}
-            inputStyle={{ color: colors.neutral100 }}
-            containerStyle={{ backgroundColor: colors.neutral800 }}
-            onChangeText={(value) => setSearch(value)}
-          />
-        </View>
-
-        <ScrollView contentContainerStyle={styles.form}>
-          {/* list of all transactions */}
-          {error && (
-            <Typo size={14} color={colors.rose}>
-              {error}
-            </Typo>
-          )}
-          <TransactionList
-            loading={loading}
-            data={filteredTransactions}
-            emptyListMessage="No transaction found for this search!"
-          />
-        </ScrollView>
-      </View>
-    </ModalWrapper>
-  )
+export default function SearchRoute() {
+  const uid = useAuth().user?.uid;
+  const wallets = useWallets();
+  const focused = useIsFocused();
+  if (!uid || !focused) return null;
+  return <Search key={uid} uid={uid} wallets={wallets.data} get={page} edit={openActivity} back={back} />;
 }
-
-export default SearchModal
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "space-between",
-    paddingHorizontal: spacingY._20,
-  },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacingX._20,
-    gap: scale(12),
-    paddingTop: spacingX._15,
-    borderTopColor: colors.neutral700,
-    marginBottom: spacingX._5,
-    borderTopWidth: 1,
-  },
-  form: {
-    gap: spacingY._30,
-    marginTop: spacingY._15,
-  },
-
-  inputContainer: {
-    gap: spacingY._10,
-    marginVertical: spacingY._10,
-  },
-})

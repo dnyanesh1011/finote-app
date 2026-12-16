@@ -1,5 +1,9 @@
 # Finote frontend · Phase 2A
 
+## Phase 2D update
+
+The signed-in screens now share device preferences and UID-scoped visibility. Read [Profile, Settings and Utilities](profile-settings-utilities.md) for the hydration boundary, profile image restrictions, bounded search and export behavior. Earlier audit tables describe previous phases.
+
 ## Phase 2C update
 
 Wallet and Statistics now use the shared presentation components. A root wallet feed serves signed-in routes. Read [Wallet and Statistics verification](wallet-statistics.md) for the current query, chart, accessibility and reporting design. The audit table below is historical.

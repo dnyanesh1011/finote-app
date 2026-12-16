@@ -8,38 +8,41 @@ import {
 	TouchableOpacity,
 	View,
 } from "react-native";
-import { colors } from "@/constants/theme";
+import { useColors } from "./ui/theme";
+import { usePreferences } from "@/context/preferences";
 import { scale, verticalScale } from "@/utils/styling";
 
 export default function CustomTabs({ state, descriptors, navigation }: any) {
 	const { bottom } = useSafeAreaInsets();
+	const c = useColors();
+	const scheme = usePreferences()?.scheme ?? "dark";
 	const tabbarIcons: any = {
 		index: (isFocused: boolean) => (
 			<Icons.House
 				size={28} // Slightly smaller size to accommodate label
 				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? colors.neutral100 : colors.neutral400}
+				color={isFocused ? c.accent : c.muted}
 			/>
 		),
 		statistics: (isFocused: boolean) => (
 			<Icons.ChartBar
 				size={28}
 				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? colors.neutral100 : colors.neutral400}
+				color={isFocused ? c.accent : c.muted}
 			/>
 		),
 		wallet: (isFocused: boolean) => (
 			<Icons.Wallet
 				size={28}
 				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? colors.neutral100 : colors.neutral400}
+				color={isFocused ? c.accent : c.muted}
 			/>
 		),
 		more: (isFocused: boolean) => (
 			<Icons.SquaresFour
 				size={28}
 				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? colors.neutral100 : colors.neutral400}
+				color={isFocused ? c.accent : c.muted}
 			/>
 		),
 	};
@@ -47,16 +50,11 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
 	return (
 		<View style={[styles.tabBarShadow, { bottom: Math.max(bottom, verticalScale(20)) }]}>
 			<View style={styles.tabBarContainer}>
-				{/* --- THIS IS THE FIX ---
-          We check the Platform.OS.
-          - On 'ios', we render the BlurView as before.
-          - On 'android', we render a regular View with a semi-transparent
-            background, which avoids the native ViewManager error.
-        */}
+
 				{Platform.OS === "ios" ? (
-					<BlurView style={styles.blurView} intensity={85} tint="dark" />
+					<BlurView style={styles.blurView} intensity={85} tint={scheme} />
 				) : (
-					<View style={styles.androidFallback} />
+					<View style={[styles.androidFallback, { backgroundColor: c.surface }]} />
 				)}
 
 				{state.routes.map((route: any, index: any): any => {
@@ -89,7 +87,7 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
 						});
 					};
 
-					const textColor = isFocused ? colors.neutral100 : colors.neutral400;
+					const textColor = isFocused ? c.accent : c.muted;
 
 					return (
 						<TouchableOpacity
@@ -145,7 +143,7 @@ const styles = StyleSheet.create({
 	androidFallback: {
 		...StyleSheet.absoluteFillObject,
 		zIndex: -1,
-		backgroundColor: "rgba(30, 30, 30, 0.85)",
+
 	},
 	tabBarItem: {
 		flex: 1,

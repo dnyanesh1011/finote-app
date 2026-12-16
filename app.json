@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./public/images/favicon.png",
     "scheme": "finote",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,

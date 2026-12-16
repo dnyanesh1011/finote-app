@@ -1,8 +1,10 @@
 # Finote engineering guide
 
-Read [development status](docs/development-status.md) first. Phase 2C covers Wallet and Statistics. Wait for explicit Phase 2D approval before redesigning Profile, Settings or Utilities. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
+Read [development status](docs/development-status.md) first. Phase 2D covers Profile, Settings, preferences and utilities. Wait for explicit Phase 2E approval before interaction refinement. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
 
 ## Architecture and conventions
+
+- See [Phase 2D notes](docs/profile-settings-utilities.md). Use usePreferences and useVisibility, respect system motion restrictions and mask accessible amounts. Keep account financial data out of device preferences. Search is paged. Export requires explicit user action and a local folder. Never enable public receipt or profile uploads.
 
 - Read [Wallet and Statistics verification](docs/wallet-statistics.md). Reuse useWallets under WalletProvider. Keep history owner-scoped, use existing UTC windows and reject mismatched or unconfirmed currency data. Local filter changes must not start extra reads. Use the synthetic ledger preview for UI checks.
 

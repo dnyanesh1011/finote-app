@@ -1,3 +1,4 @@
+import { usePreferences } from "@/context/preferences";
 import { Platform } from "react-native";
 import * as Haptics from "expo-haptics";
 import {
@@ -11,7 +12,8 @@ export const exit = FadeOut.duration(motion.quick).reduceMotion(ReduceMotion.Sys
 export const reflow = LinearTransition.duration(motion.standard).reduceMotion(ReduceMotion.System);
 
 export function usePressFeedback() {
-  const reduced = useReducedMotion();
+  const prefs = usePreferences();
+  const reduced = useReducedMotion() || prefs?.reduceMotion || prefs?.systemReduced;
   const scale = useSharedValue(1);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   function press(active: boolean) {
@@ -20,7 +22,7 @@ export function usePressFeedback() {
     });
   }
   function tick() {
-    if (!reduced && Platform.OS !== "web") {
+    if (prefs?.haptics !== false && !reduced && Platform.OS !== "web") {
       void Haptics.selectionAsync().catch(() => undefined);
     }
   }

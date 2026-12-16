@@ -1,4 +1,5 @@
-import React, { memo, useCallback, useMemo, useState } from "react";
+import { useAppearance, useVisibility } from "@/context/preferences";
+import React, { memo, useCallback, useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { FlashList } from "@shopify/flash-list";
@@ -28,7 +29,7 @@ type Props = {
 };
 
 const Summary = memo(function Summary({ data, loading, error, retry }: Feed<WalletType>) {
-  const [hidden, setHidden] = useState(false);
+  const { hidden, setHidden } = useVisibility();
   const summary = useMemo(() => walletSummary(data), [data]);
   const c = useColors();
   const Visibility = hidden ? Eye : EyeSlash;
@@ -42,7 +43,7 @@ const Summary = memo(function Summary({ data, loading, error, retry }: Feed<Wall
         <FinancialCard title={summary.excluded ? "Confirmed balance" : "Total balance"}
           currency={currency} minor={balance} hidden={hidden}
           action={index === 0 && <IconButton label={hidden ? "Show balances" : "Hide balances"}
-            onPress={() => setHidden(value => !value)} icon={<Visibility size={21} color={c.accent} />} />}>
+            onPress={() => setHidden(!hidden)} icon={<Visibility size={21} color={c.accent} />} />}>
           <Label variant="caption" tone="muted">All time · {currency}</Label>
           {!hidden && <Animated.View entering={enter} style={{ flexDirection: "row", flexWrap: "wrap",
             gap: space.lg, marginTop: space.sm, borderTopWidth: 1, borderColor: c.raised, paddingTop: space.lg }}>
@@ -130,7 +131,7 @@ function Timeline({ name, wallets, transactions, create, search, edit, scheme, t
 }
 
 export default function Dashboard(props: Props) {
-  const [scheme, setScheme] = useState<Scheme>("dark");
-  const toggle = useCallback(() => setScheme(s => s === "dark" ? "light" : "dark"), []);
+  const { scheme, change } = useAppearance();
+  const toggle = useCallback(() => change(scheme === "dark" ? "light" : "dark"), [scheme, change]);
   return <ThemeProvider scheme={scheme}><Timeline {...props} scheme={scheme} toggle={toggle} /></ThemeProvider>;
 }

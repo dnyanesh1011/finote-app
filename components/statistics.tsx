@@ -1,3 +1,4 @@
+import { useAppearance, useVisibility, usePreferences } from "@/context/preferences";
 import React, { memo, useMemo, useState } from "react";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -24,7 +25,7 @@ type Props = {
 };
 
 export function Statistics(props: Props) {
-  const [scheme, toggle] = useState<Scheme>("dark");
+  const { scheme, change: toggle } = useAppearance();
   return <ThemeProvider scheme={scheme}>
     <Content {...props} scheme={scheme} toggle={toggle} />
   </ThemeProvider>;
@@ -88,13 +89,16 @@ function Bar({ value, max, color }: { value: number; max: number; color: string 
 }
 
 const Report = memo(function Report({ result, currency }: { result: Result; currency: string }) {
+  const { hidden } = useVisibility();
+  const locale = usePreferences()?.locale;
   const { income, expense, net, savings, categories, buckets } = result;
   const c = useColors();
   const [selected, select] = useState("");
   const active = buckets.find(b => b.key === selected) ?? buckets[buckets.length - 1];
   const max = buckets.reduce((m, b) => Math.max(m, b.incomeMinorUnits, b.expenseMinorUnits), 0);
   const panel = { backgroundColor: c.surface, padding: space.lg, gap: space.md, borderRadius: radius.lg };
-  const amount = (minor: number) => amountText({ currency, minor });
+  const amount = (minor: number) => amountText({ currency, minor }, locale);
+  if (hidden) return <View style={panel}><Label>Financial amounts and charts are hidden in Settings.</Label></View>;
   return <Animated.View entering={enter} layout={reflow} style={{ gap: space.lg }}>
     <View style={panel}>
       <Label tone="muted" variant="label">Net cash flow</Label>
