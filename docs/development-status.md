@@ -1,6 +1,21 @@
 # Finote handover · 2026-12-16
 
-**Android pilot NO-GO.** Phase 2A is locally verified. Phase 2B dashboard work requires explicit approval. All production gates below remain in place.
+**Android pilot NO-GO.** Phase 2B dashboard implemented locally. Phase 2C requires explicit approval. All production gates below remain in place.
+
+## Phase 2B evidence
+
+Local checkpoints 511d197 and cd1476a preserve Phase 1D and Phase 2A respectively. The alternate index is historical. Do not reuse it. Phase 2B remains uncommitted.
+
+Home now uses a single FlashList, separate per-currency summaries, UTC groups, accessible actions, loading and retry states, and dark/light presentation. Removed the second auth provider after adding lifecycle coverage. See [dashboard verification](dashboard-verification.md) for checkpoint scope, synthetic timings, test limitations and device commands.
+
+Local checks cover 60 baseline cases plus nine dashboard tests, strict TypeScript, zero-warning lint, SDK compatibility, Expo Doctor 18/18 and both Android exports. No physical Android FPS, memory, TalkBack or visual validation has been performed.
+
+### Proposed Phase 2C · pending approval
+
+1. Verify Home on physical Android hardware and capture a Wallet and Statistics reference using synthetic data.
+2. Adopt the shared typography, per-currency display and accessible list states on Wallet. Preserve verified deletion, ownership and edit constraints.
+3. Adopt responsive charts and screen-reader summaries on Statistics. Preserve UTC boundaries and isolate currencies. Reuse existing chart calculations.
+4. Repeat lifecycle, financial, emulator, accessibility, bundle and device checks. Keep production release decisions separate.
 
 ## Phase 2A evidence
 
@@ -16,7 +31,7 @@ See the [frontend audit, preview instructions and Phase 2B proposal](frontend-ar
 
 Component tests render React with mocked native hosts. Device appearance, TalkBack, authentication transitions, frame pacing and haptics remain unverified. No Android device tooling was available locally. The existing Firebase Auth compat peer warning and Vite config warning remain.
 
-Proposed local checkpoint against fbc26a5 is **chore: checkpoint verified Phase 1D financial and operational safeguards**. A temporary alternate index at .expo/phase1d-checkpoint.index contains 55 files of changes including ignore protections. The normal index is unchanged. Review the alternate index against HEAD before any approved commit. Keep Phase 2A separate. The alternate index is local cache, not a durable backup.
+The proposed Phase 1D checkpoint was committed under the subsequent Phase 2B authorization.
 
 ## Implemented locally
 

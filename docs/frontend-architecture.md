@@ -1,5 +1,9 @@
 # Finote frontend · Phase 2A
 
+## Phase 2B update
+
+The audit below describes the Phase 2A baseline. Home now uses the root auth provider, a single FlashList and the shared presentation components. See [dashboard verification](dashboard-verification.md) for the current implementation and fixture instructions.
+
 ## Focused audit
 
 | Area | Existing implementation | Next action |
@@ -41,7 +45,7 @@ Community blur 4.4.1 had no source consumers. CustomTabs uses expo-blur on iOS a
 
 Removed unused and duplicate imports and an unreachable upload return. The auth listener now sets initialization false idempotently without capturing its initial value. The navigation effect includes router after verifying installed useRouter returns a stable module object for ordinary routes. No listener dependency was added.
 
-## Proposed Phase 2B · dashboard only, awaiting approval
+## Original Phase 2B plan · physical checks pending
 
 1. Capture a reference on compact and large Android devices. Measure scroll performance and subscription counts with synthetic users.
 2. Move the greeting, search and balance summary into a single FlashList header. Keep UID filtering, current limit, ordering, existing aggregate logic and edit/create destinations. Preserve the add action above safe insets.

@@ -1,4 +1,5 @@
 import { BlurView } from "expo-blur";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Icons from "phosphor-react-native";
 import {
 	Platform,
@@ -11,6 +12,7 @@ import { colors } from "@/constants/theme";
 import { scale, verticalScale } from "@/utils/styling";
 
 export default function CustomTabs({ state, descriptors, navigation }: any) {
+	const { bottom } = useSafeAreaInsets();
 	const tabbarIcons: any = {
 		index: (isFocused: boolean) => (
 			<Icons.House
@@ -43,7 +45,7 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
 	};
 
 	return (
-		<View style={styles.tabBarShadow}>
+		<View style={[styles.tabBarShadow, { bottom: Math.max(bottom, verticalScale(20)) }]}>
 			<View style={styles.tabBarContainer}>
 				{/* --- THIS IS THE FIX ---
           We check the Platform.OS.
@@ -93,7 +95,8 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
 						<TouchableOpacity
 							key={route.name}
 							accessibilityState={isFocused ? { selected: true } : {}}
-							accessibilityLabel={options.tabBarAccessibilityLabel}
+							accessibilityRole="tab"
+							accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
 							testID={options.tabBarButtonTestID}
 							onPress={onPress}
 							onLongPress={onLongPress}
@@ -115,10 +118,9 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
 const styles = StyleSheet.create({
 	tabBarShadow: {
 		position: "absolute",
-		bottom: Platform.OS === "ios" ? verticalScale(20) : verticalScale(20),
 		left: scale(20),
 		right: scale(20),
-		height: verticalScale(75),
+		height: Math.max(64, verticalScale(75)),
 		shadowColor: "#000",
 		shadowOffset: {
 			width: 0,
@@ -149,7 +151,8 @@ const styles = StyleSheet.create({
 		flex: 1,
 		justifyContent: "center",
 		alignItems: "center",
-		paddingVertical: verticalScale(10),
+		minHeight: 48,
+		paddingVertical: 4,
 	},
 	labelText: {
 		fontSize: scale(10),

@@ -21,7 +21,7 @@ vi.mock("expo-font", () => ({ useFonts: () => [false] }));
 vi.mock("@expo-google-fonts/inter/400Regular", () => ({ Inter_400Regular: 1 }));
 vi.mock("@expo-google-fonts/inter/600SemiBold", () => ({ Inter_600SemiBold: 2 }));
 vi.mock("react-native-reanimated", () => ({ default: { View: "div" } }));
-vi.mock("../components/ui/motion", () => ({ usePressFeedback: () => ({}) }));
+vi.mock("../components/ui/motion", () => ({ enter: undefined, usePressFeedback: () => ({}) }));
 
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 

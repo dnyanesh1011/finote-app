@@ -1,10 +1,10 @@
 # Finote engineering guide
 
-Read [development status](docs/development-status.md) first. Phase 2A is complete. Wait for explicit Phase 2B approval before redesigning Home. Preserve all worktree changes, including untracked files. No commits or pushes without approval.
+Read [development status](docs/development-status.md) first. Phase 2B covers Home only. Wait for explicit Phase 2C approval before redesigning Wallet or Statistics. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
 
 ## Architecture and conventions
 
-- Use components/ui for new presentation work. See [frontend audit and preview](docs/frontend-architecture.md) for the theme provider, sample-only startup and dashboard plan. Keep the preview outside Router and Auth. Preserve existing screen behavior until each migration is approved.
+- Use components/ui for new presentation work. See [frontend audit](docs/frontend-architecture.md) and [Home verification](docs/dashboard-verification.md) for synthetic previews and Android checks. Keep previews outside Router and Auth. Keep one root auth provider, stable UID queries and one scrolling surface on Home.
 
 - Expo SDK 54, React Native, TypeScript, Expo Router and pnpm. Keep routes in app/, shared UI in components/, auth in context/ and subscriptions in hooks/. Use existing services for Firebase Auth, Firestore, Cloudinary and currency access. Keep calculation helpers pure in utils/.
 - Validate at service boundaries. Scope reads and mutations to the authenticated UID. Keep financial writes in services/financial-operations.ts and wallet deletion in services/wallet-operations.ts. Maintain matching firestore.rules and emulator coverage. Add regression tests for every financial fix.

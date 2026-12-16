@@ -1,5 +1,7 @@
 import React, { memo, ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { enter } from "./motion";
 import { amountText, MoneyProps } from "./amount";
 import { Label, useColors, useLayout } from "./theme";
 import { radius, space } from "./tokens";
@@ -15,14 +17,19 @@ export function Money({ large, ...props }: MoneyProps & { large?: boolean }) {
   );
 }
 
-export function FinancialCard({ title, children, ...amount }: React.PropsWithChildren<MoneyProps & {
-  title: string;
+export function FinancialCard({ title, children, hidden, action, ...amount }: React.PropsWithChildren<MoneyProps & {
+  title: string; hidden?: boolean; action?: ReactNode;
 }>) {
   const c = useColors();
   return (
     <View style={{ backgroundColor: c.surface, padding: space.xl, borderRadius: radius.lg, gap: space.sm }}>
-      <Label tone="muted" variant="label">{title}</Label>
-      <Money large {...amount} />
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Label tone="muted" variant="label" style={{ flex: 1 }}>{title}</Label>
+        {action}
+      </View>
+      <Animated.View key={hidden ? "private" : "visible"} entering={enter}>
+        {hidden ? <Label variant="display" accessibilityLabel="Balance hidden">••••••</Label> : <Money large {...amount} />}
+      </Animated.View>
       {children}
     </View>
   );

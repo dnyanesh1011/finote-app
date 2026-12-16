@@ -7,13 +7,15 @@ import {
   Query,
   QueryConstraint,
 } from "firebase/firestore";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export const useFirestoreData = <T = DocumentData>(
   collectionName: string,
   constraints: QueryConstraint[] = [],
   enabled: boolean = true
 ) => {
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt(n => n + 1), []);
   const firestoreQuery = useMemo<Query<DocumentData> | null>(
     () =>
       collectionName && constraints.length > 0
@@ -43,8 +45,8 @@ export const useFirestoreData = <T = DocumentData>(
       firestoreQuery,
       (snapshot) => {
         const fetchedData = snapshot.docs.map((doc) => ({
-          id: doc.id,
           ...doc.data(),
+          id: doc.id,
         })) as (T & { id: string })[];
         if (active) {
           setResult({
@@ -56,7 +58,7 @@ export const useFirestoreData = <T = DocumentData>(
         }
       },
       (err) => {
-        console.error("Firestore error:", err);
+        console.error("Firestore subscription failed", err.code);
         if (active) {
           setResult({
             query: firestoreQuery,
@@ -72,14 +74,15 @@ export const useFirestoreData = <T = DocumentData>(
       active = false;
       unsubscribe();
     };
-  }, [enabled, firestoreQuery]);
+  }, [enabled, firestoreQuery, attempt]);
 
   if (result.query !== firestoreQuery) {
     return {
+      retry,
       data: [],
       loading: enabled && Boolean(firestoreQuery),
       error: null,
     };
   }
-  return { data: result.data, loading: result.loading, error: result.error };
+  return { retry, data: result.data, loading: result.loading, error: result.error };
 };

@@ -44,8 +44,9 @@ import { Dropdown } from "react-native-element-dropdown"
 
 const TransactionModal = () => {
   const { user } = useAuth()
+  const oldTransaction: any = useLocalSearchParams()
   const [transaction, setTransactionData] = useState<TransactionType>({
-    type: "expense",
+    type: oldTransaction.type === "income" ? "income" : "expense",
     amount: 0,
     description: "",
     category: "",
@@ -76,9 +77,6 @@ const TransactionModal = () => {
     walletConstraints,
     Boolean(user?.uid),
   )
-
-  //retrieve data from wallte to update
-  const oldTransaction: any = useLocalSearchParams()
 
   const onDateChange = (event: any, selectedDate: any) => {
     const currentDate = selectedDate || transaction.date
