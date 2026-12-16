@@ -44,6 +44,7 @@ export const useFirestoreData = <T = DocumentData>(
     const unsubscribe = onSnapshot(
       firestoreQuery,
       (snapshot) => {
+        if (!active) return;
         const fetchedData = snapshot.docs.map((doc) => ({
           ...doc.data(),
           id: doc.id,
@@ -58,6 +59,7 @@ export const useFirestoreData = <T = DocumentData>(
         }
       },
       (err) => {
+        if (!active) return;
         console.error("Firestore subscription failed", err.code);
         if (active) {
           setResult({

@@ -61,7 +61,7 @@ const Summary = memo(function Summary({ data, loading, error, retry }: Feed<Wall
   </>;
 });
 
-const Row = memo(function Row({ edit, ...row }: ActivityRow & Pick<Props, "edit">) {
+export const Row = memo(function Row({ edit, ...row }: ActivityRow & Pick<Props, "edit">) {
   const c = useColors();
   const income = row.type === "income";
   const category = row.category && Object.prototype.hasOwnProperty.call(expenseCategories, row.category)

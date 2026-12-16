@@ -1,16 +1,31 @@
 # Finote handover · 2026-12-16
 
-**Android pilot NO-GO.** Phase 2B dashboard implemented locally. Phase 2C requires explicit approval. All production gates below remain in place.
+**Android pilot NO-GO.** Phase 2C implemented locally. Wait for explicit Phase 2D approval. All production gates below remain in place.
+
+## Phase 2C evidence
+
+Checkpoint daedcd7 records only Phase 2B. Wallet and Statistics remain uncommitted. [Verification and Android instructions](wallet-statistics.md) cover the shared wallet listener, focused history and reporting queries, local filters, v2 currency isolation, UTC boundaries and synthetic previews.
+
+- 85/85 tests across 11 files, including the previous 69 tests and 16 additional cases. TypeScript passed. ESLint passed with zero errors and zero warnings.
+- SDK 54 dependencies compatible. Expo Doctor 18/18. Android development JS and production Hermes exported locally. Production contained report labels and excluded the fixture launcher and sample markers.
+- Synthetic tests cover preparation, mocked React rendering and listener cleanup. Android hardware, native performance, TalkBack and interactive save/delete verification are still pending. No new packages, Firebase configuration, financial writes or deployments.
+
+### Proposed Phase 2D · pending approval
+
+1. Finish isolated Android checks for Home, Wallet and Statistics, including form behavior and accessibility.
+2. Adopt the design system for Profile and Settings. Preserve authentication, session handling and existing profile-service contracts.
+3. Update utility navigation, search and exchange-rate presentation. Keep informational rates separate from financial totals. Preserve privacy and receipt restrictions.
+4. Add synthetic interaction, accessibility and account-switch tests. Repeat strict lint, TypeScript, emulator, Expo and Android export checks.
 
 ## Phase 2B evidence
 
-Local checkpoints 511d197 and cd1476a preserve Phase 1D and Phase 2A respectively. The alternate index is historical. Do not reuse it. Phase 2B remains uncommitted.
+Local checkpoints 511d197 and cd1476a preserve Phase 1D and Phase 2A respectively. The alternate index is historical. Do not reuse it. Phase 2B was subsequently committed as daedcd7.
 
 Home now uses a single FlashList, separate per-currency summaries, UTC groups, accessible actions, loading and retry states, and dark/light presentation. Removed the second auth provider after adding lifecycle coverage. See [dashboard verification](dashboard-verification.md) for checkpoint scope, synthetic timings, test limitations and device commands.
 
 Local checks cover 60 baseline cases plus nine dashboard tests, strict TypeScript, zero-warning lint, SDK compatibility, Expo Doctor 18/18 and both Android exports. No physical Android FPS, memory, TalkBack or visual validation has been performed.
 
-### Proposed Phase 2C · pending approval
+### Original Phase 2C plan
 
 1. Verify Home on physical Android hardware and capture a Wallet and Statistics reference using synthetic data.
 2. Adopt the shared typography, per-currency display and accessible list states on Wallet. Preserve verified deletion, ownership and edit constraints.

@@ -34,6 +34,8 @@ const ImageUpload = ({
     <View>
       {!file ? (
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={placeholder || "Choose image"}
           onPress={pickImage}
           style={[styles.inputContainer, containerStyle && containerStyle]}
         >
@@ -48,7 +50,8 @@ const ImageUpload = ({
             contentFit="cover"
             transition={100}
           />
-          <TouchableOpacity style={styles.deleteIcon} onPress={onClear}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove image"
+            style={styles.deleteIcon} onPress={onClear}>
             <Icons.XCircle
               size={verticalScale(24)}
               weight="fill"
@@ -65,7 +68,7 @@ export default ImageUpload;
 
 const styles = StyleSheet.create({
   inputContainer: {
-    height: verticalScale(54),
+    minHeight: Math.max(48, verticalScale(54)),
     backgroundColor: colors.neutral700,
     borderRadius: radius._15,
     flexDirection: "row",
@@ -84,6 +87,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   deleteIcon: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
     position: "absolute",
     top: scale(6),
     right: scale(6),

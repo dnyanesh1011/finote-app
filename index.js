@@ -1,5 +1,8 @@
 // A standalone development root keeps the fixture gallery outside Router and Auth.
-if (__DEV__ && process.env.EXPO_PUBLIC_UI_PREVIEW === "dashboard") {
+if (__DEV__ && process.env.EXPO_PUBLIC_UI_PREVIEW === "ledger") {
+  const { registerRootComponent } = require("expo");
+  registerRootComponent(require("./dev/ledger-preview").default);
+} else if (__DEV__ && process.env.EXPO_PUBLIC_UI_PREVIEW === "dashboard") {
   const { registerRootComponent } = require("expo");
   registerRootComponent(require("./dev/dashboard-preview").default);
 } else if (__DEV__ && process.env.EXPO_PUBLIC_UI_PREVIEW === "1") {

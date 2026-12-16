@@ -1,0 +1,84 @@
+import React, { useCallback, useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
+import { FlashList } from "@shopify/flash-list";
+import { Moon, Sun } from "phosphor-react-native";
+import Animated from "react-native-reanimated";
+import { Row } from "./dashboard";
+import { IconButton } from "./ui/controls";
+import { BottomSheet, Header, EmptyState, ErrorState, Skeleton } from "./ui/surfaces";
+import { Label, useColors } from "./ui/theme";
+import { Scheme, space, radius } from "./ui/tokens";
+import { usePressFeedback } from "./ui/motion";
+import { Activity, ActivityRow, activityRows } from "@/utils/dashboard";
+import type { Feed } from "@/utils/analytics";
+import { verticalScale } from "@/utils/styling";
+
+export function Title({ title, scheme, change }: {
+  title: string; scheme: Scheme; change: (mode: Scheme) => void;
+}) {
+  const next = scheme === "dark" ? "light" : "dark";
+  const Icon = next === "light" ? Sun : Moon;
+  return <Header title={title} action={<IconButton label={"Use " + next + " theme"}
+    icon={<Icon color={useColors().accent} />} onPress={() => change(next)} />} />;
+}
+
+export function Tile({ label, onPress, selected, children }: React.PropsWithChildren<{
+  label: string; selected?: boolean; onPress: () => void;
+}>) {
+  const c = useColors();
+  const feedback = usePressFeedback();
+  return <Animated.View style={feedback.style}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }}
+      onPressIn={() => feedback.press(true)} onPressOut={() => feedback.press(false)}
+      onPress={() => { feedback.tick(); onPress(); }}
+      style={({ pressed }) => ({ minHeight: 48, padding: space.md, gap: space.sm,
+        borderRadius: radius.md, backgroundColor: selected || pressed ? c.raised : c.surface,
+        borderColor: selected ? c.accent : "transparent", borderWidth: 1 })}>
+      {children}
+    </Pressable>
+  </Animated.View>;
+}
+
+export function Pending({ feed, label }: { feed: Feed<unknown>; label: string }) {
+  if (feed.loading) return <><Skeleton label={"Loading " + label} /><Skeleton /></>;
+  if (feed.error) return <ErrorState message={"Could not load " + label + "."} retry={feed.retry} />;
+  return null;
+}
+
+export const inset = { paddingTop: space.lg, paddingBottom: Math.max(128, verticalScale(125)) };
+export const section = { gap: space.lg, paddingBottom: space.lg };
+
+const key = (item: ActivityRow) => item.id;
+export function Ledger({ items, header, edit, empty }: {
+  items: Activity[]; header: React.ReactElement; edit: (item: ActivityRow) => void; empty: boolean;
+}) {
+  const rows = useMemo(() => activityRows(items), [items]);
+  const render = useCallback(({ item }: { item: ActivityRow }) => <Row {...item} edit={edit} />, [edit]);
+  return <FlashList data={rows} keyExtractor={key} renderItem={render}
+    contentContainerStyle={inset} ListHeaderComponent={header}
+    ListEmptyComponent={empty ? <EmptyState title="No transactions" hint="No activity matches this view." /> : null} />;
+}
+
+export function Picker({ label, value, options, onChange }: {
+  label: string; value: string; options: { id: string; name: string }[]; onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const name = options.find(option => option.id === value)?.name ?? "Choose";
+  return <>
+    <Tile label={label + ", " + name + ", change"} onPress={() => setOpen(true)}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        <Label tone="muted" variant="caption">{label}</Label>
+        <Label variant="label" style={{ flex: 1 }}>{name}</Label>
+        <Label tone="accent" variant="label">Change</Label>
+      </View>
+    </Tile>
+    {open && <BottomSheet visible title={label} onClose={() => setOpen(false)}>
+      <View style={{ gap: space.sm }}>
+        {options.map(option => <Tile label={option.name} key={option.id} selected={option.id === value}
+          onPress={() => { onChange(option.id); setOpen(false); }}>
+          <Label tone={option.id === value ? "accent" : "ink"}>{option.name}</Label>
+        </Tile>)}
+      </View>
+    </BottomSheet>}
+  </>;
+}

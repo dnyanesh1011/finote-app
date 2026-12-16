@@ -1,8 +1,10 @@
 # Finote engineering guide
 
-Read [development status](docs/development-status.md) first. Phase 2B covers Home only. Wait for explicit Phase 2C approval before redesigning Wallet or Statistics. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
+Read [development status](docs/development-status.md) first. Phase 2C covers Wallet and Statistics. Wait for explicit Phase 2D approval before redesigning Profile, Settings or Utilities. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
 
 ## Architecture and conventions
+
+- Read [Wallet and Statistics verification](docs/wallet-statistics.md). Reuse useWallets under WalletProvider. Keep history owner-scoped, use existing UTC windows and reject mismatched or unconfirmed currency data. Local filter changes must not start extra reads. Use the synthetic ledger preview for UI checks.
 
 - Use components/ui for new presentation work. See [frontend audit](docs/frontend-architecture.md) and [Home verification](docs/dashboard-verification.md) for synthetic previews and Android checks. Keep previews outside Router and Auth. Keep one root auth provider, stable UID queries and one scrolling surface on Home.
 

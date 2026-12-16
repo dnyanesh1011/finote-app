@@ -73,7 +73,8 @@ export const groupTransactionsByPeriod = (
     if (transaction.type !== "income" && transaction.type !== "expense") {
       throw new Error("A transaction contains an unsupported type.");
     }
-    const currencyCode = readTwoDecimalCurrencyCode(transaction);
+    const code = transaction.currencyCode;
+    const currencyCode = code && currencies.has(code) ? code : readTwoDecimalCurrencyCode(transaction);
     currencies.add(currencyCode);
     if (currencies.size > 1) {
       throw new Error(

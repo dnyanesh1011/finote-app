@@ -1,3 +1,4 @@
+import { WalletProvider } from "../context/wallet-feed";
 import React, { act, createElement as h } from "react";
 import { create } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
@@ -71,7 +72,7 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
   const text = () => JSON.stringify(tree.toJSON());
   const snapshot = items => ({ docs: items.map(item => ({ id: item.id, data: () => ({ ...item }) })) });
   try {
-    await act(async () => { tree = create(h(AuthProvider, {}, h(Layout))); });
+    await act(async () => { tree = create(h(AuthProvider, {}, h(WalletProvider, {}, h(Layout)))); });
     expect(state.subscriptions).toHaveLength(0);
     await sign("Alice");
     expect(state.signIn).toHaveBeenCalledTimes(1);

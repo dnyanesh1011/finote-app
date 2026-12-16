@@ -8,18 +8,18 @@ import Typo from "@/components/typo"
 import { expenseCategories, transactionTypes } from "@/constants/data"
 import { colors, radius, spacingX, spacingY } from "@/constants/theme"
 import { useAuth } from "@/context/auth-context"
-import { useFirestoreData } from "@/hooks/use-firestore-data"
+import { useWallets } from "@/context/wallet-feed"
+import { walletCurrency } from "@/utils/analytics"
+import { amountText } from "@/components/ui/amount"
 import {
   createTransactionId,
   createOrUpdateTransaction,
   deleteTransaction,
 } from "@/services/transaction-service"
-import { TransactionType, WalletType } from "@/types"
+import { TransactionType } from "@/types"
 import { scale, verticalScale } from "@/utils/styling"
 import {
-  formatCurrency,
   normalizeDecimalInput,
-  readCurrencyCode,
 } from "@/utils/money"
 import {
   formatUtcCalendarDate,
@@ -28,9 +28,8 @@ import {
 } from "@/utils/reporting-date"
 import DateTimePicker from "@react-native-community/datetimepicker"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { orderBy, where } from "firebase/firestore"
 import * as Icons from "phosphor-react-native"
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import {
   Alert,
   Platform,
@@ -61,22 +60,7 @@ const TransactionModal = () => {
   const submitting = useRef(false)
   const router = useRouter()
 
-  const walletConstraints = useMemo(
-    () =>
-      user?.uid
-        ? [where("uid", "==", user.uid), orderBy("created", "desc")]
-        : [],
-    [user?.uid],
-  )
-  const {
-    data: wallets,
-    loading: walletLoading,
-    error: walletError,
-  } = useFirestoreData<WalletType>(
-    "wallets",
-    walletConstraints,
-    Boolean(user?.uid),
-  )
+  const { data: wallets, loading: walletLoading, error: walletError } = useWallets()
 
   const onDateChange = (event: any, selectedDate: any) => {
     const currentDate = selectedDate || transaction.date
@@ -265,10 +249,7 @@ const TransactionModal = () => {
               selectedTextStyle={styles.dropDownSelectedText}
               iconStyle={styles.dropDownIcon}
               data={wallets?.map((wallet) => ({
-                label: `${wallet?.name} (${formatCurrency(
-                  wallet.amount || 0,
-                  readCurrencyCode(wallet),
-                )})`,
+                label: `${wallet?.name} (${amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" })})`,
                 value: wallet?.id,
               }))}
               maxHeight={300}

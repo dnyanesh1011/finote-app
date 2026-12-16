@@ -6,7 +6,7 @@ The worktree started at fbc26a5 with an empty normal index. Reviewed the preserv
 
 - 511d197 contains 55 changed files for the accepted financial and operational baseline, including ignore protections. The backup runbook is documentation. No backup, environment, credential, export or inventory file was included.
 - cd1476a contains 21 changed files for the UI foundation, gallery, dependencies, lint cleanup, tests and handover. No financial rule or migration change.
-- Phase 2B stays uncommitted. Nothing was pushed.
+- Phase 2B was subsequently committed as daedcd7 with Phase 2C authorization. Nothing was pushed.
 
 ## Rendering and correctness
 

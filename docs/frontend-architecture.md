@@ -1,5 +1,9 @@
 # Finote frontend · Phase 2A
 
+## Phase 2C update
+
+Wallet and Statistics now use the shared presentation components. A root wallet feed serves signed-in routes. Read [Wallet and Statistics verification](wallet-statistics.md) for the current query, chart, accessibility and reporting design. The audit table below is historical.
+
 ## Phase 2B update
 
 The audit below describes the Phase 2A baseline. Home now uses the root auth provider, a single FlashList and the shared presentation components. See [dashboard verification](dashboard-verification.md) for the current implementation and fixture instructions.

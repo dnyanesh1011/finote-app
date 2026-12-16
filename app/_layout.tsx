@@ -1,3 +1,4 @@
+import { WalletProvider } from "@/context/wallet-feed";
 import { Stack } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { colors } from "@/constants/theme";
@@ -8,6 +9,7 @@ import "./global.css";
 export default function RootLayout() {
 	return (
 		<AuthProvider>
+      <WalletProvider>
 			<View style={styles.appBackground}>
 				<Stack
 					screenOptions={{
@@ -70,7 +72,8 @@ export default function RootLayout() {
 					/>
 				</Stack>
 			</View>
-		</AuthProvider>
+		  </WalletProvider>
+    </AuthProvider>
 	);
 }
 

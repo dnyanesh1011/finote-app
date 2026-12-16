@@ -73,6 +73,7 @@ export function Segments<T extends string>({ options, value, onChange }: {
 }) {
   const c = useColors();
   const { stacked } = useLayout();
+  const { tick } = usePressFeedback();
   return (
     <View accessibilityRole="radiogroup" style={{ flexDirection: stacked ? "column" : "row",
       flexWrap: "wrap", borderRadius: radius.md, padding: space.xs, backgroundColor: c.surface }}>
@@ -80,7 +81,7 @@ export function Segments<T extends string>({ options, value, onChange }: {
         const selected = value === option;
         return (
           <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: selected }}
-            onPress={() => onChange(option)}
+            onPress={() => { if (!selected) { tick(); onChange(option); } }}
             style={({ pressed }) => ({ flexGrow: 1, minHeight: 48, paddingHorizontal: space.md,
               justifyContent: "center", alignItems: "center", borderRadius: radius.sm,
               backgroundColor: selected || pressed ? c.raised : c.surface })}>

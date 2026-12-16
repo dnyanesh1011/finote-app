@@ -11,8 +11,8 @@ export default function Layout() {
   return (
       <Tabs tabBar={CustomTabs} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="index" options={{ title: "Home" }} />
-        <Tabs.Screen name="statistics"></Tabs.Screen>
-        <Tabs.Screen name="wallet"></Tabs.Screen>
+        <Tabs.Screen name="statistics" options={{ title: "Statistics" }}></Tabs.Screen>
+        <Tabs.Screen name="wallet" options={{ title: "Wallet" }}></Tabs.Screen>
         <Tabs.Screen name="more"></Tabs.Screen>
       </Tabs>
   )
