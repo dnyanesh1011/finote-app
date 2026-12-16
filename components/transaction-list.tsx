@@ -6,6 +6,8 @@ import {
   TransactionType,
 } from "@/types"
 import { verticalScale } from "@/utils/styling"
+import { formatCurrency, readCurrencyCode } from "@/utils/money"
+import { formatUtcCalendarDate } from "@/utils/reporting-date"
 import { FlashList } from "@shopify/flash-list"
 import { useRouter } from "expo-router"
 import { Timestamp } from "firebase/firestore"
@@ -32,7 +34,10 @@ export const TransactionList = ({
         type: item?.type,
         amount: item?.amount.toString(),
         category: item?.category,
-        date: (item?.date as Timestamp)?.toDate()?.toISOString(),
+        date: (item.date instanceof Timestamp
+          ? item.date.toDate()
+          : new Date(item.date)
+        ).toISOString(),
         description: item?.description,
         image: item?.image,
         uid: item?.uid,
@@ -58,7 +63,6 @@ export const TransactionList = ({
               handleClick={handleClick}
             />
           )}
-          estimatedItemSize={60}
         />
       </View>
       {!loading && data.length === 0 && (
@@ -92,14 +96,13 @@ const TransactionItem = ({
   const IconComponent = category.icon
 
   //format transaction date
-  const date = (item?.date as Timestamp)
-    ?.toDate()
-    ?.toLocaleDateString("en-US", {
-      hour: "numeric",
-      minute: "numeric",
-      day: "numeric",
-      month: "short",
-    })
+  const dateValue =
+    item.date instanceof Timestamp
+      ? item.date.toDate()
+      : item.date instanceof Date
+        ? item.date
+        : new Date(item.date)
+  const date = formatUtcCalendarDate(dateValue)
 
   return (
     <Animated.View
@@ -133,7 +136,10 @@ const TransactionItem = ({
             fontWeight={"500"}
             color={item?.type === "income" ? colors.green : colors.rose}
           >
-            {`${item.type === "income" ? "+ $" : "- $"}${item.amount}`}
+            {`${item.type === "income" ? "+ " : "- "}${formatCurrency(
+              item.amount,
+              readCurrencyCode(item),
+            )}`}
           </Typo>
           <Typo size={13} color={colors.neutral400}>
             {date}

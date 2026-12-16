@@ -1,5 +1,4 @@
-// This package is required for the blur effect
-import { BlurView } from "@react-native-community/blur";
+import { BlurView } from "expo-blur";
 import * as Icons from "phosphor-react-native";
 import {
 	Platform,
@@ -53,7 +52,7 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
             background, which avoids the native ViewManager error.
         */}
 				{Platform.OS === "ios" ? (
-					<BlurView style={styles.blurView} blurType="dark" blurAmount={15} />
+					<BlurView style={styles.blurView} intensity={85} tint="dark" />
 				) : (
 					<View style={styles.androidFallback} />
 				)}

@@ -1,3 +1,5 @@
+import { formatCurrency as formatMoney } from "@/utils/money";
+
 export const getLast7Days = () => {
   const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const result = [];
@@ -74,9 +76,8 @@ export const formatCurrency = (
   currency: string,
   maximumFractionDigits: number = 0
 ) => {
-  return amount.toLocaleString(locale, {
-    style: "currency",
-    currency: currency,
+  return formatMoney(amount, currency, {
+    locale,
     minimumFractionDigits: 0,
     maximumFractionDigits: maximumFractionDigits,
   });

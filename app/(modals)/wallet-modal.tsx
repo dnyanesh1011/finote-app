@@ -5,28 +5,40 @@ import ImageUpload from "@/components/image-upload"
 import ModalWrapper from "@/components/modal-wrapper"
 import TextInputComponent from "@/components/text-input"
 import Typo from "@/components/typo"
-import { colors, spacingX, spacingY } from "@/constants/theme"
+import { colors, radius, spacingX, spacingY } from "@/constants/theme"
 import { useAuth } from "@/context/auth-context"
 import { createOrUpdateWallet, deleteWallet } from "@/services/wallet-service"
 import { WalletType } from "@/types"
+import {
+  LEGACY_CURRENCY_CODE,
+  SUPPORTED_CURRENCY_CODES,
+} from "@/utils/money"
 import { scale, verticalScale } from "@/utils/styling"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import * as Icons from "phosphor-react-native"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { Alert, ScrollView, StyleSheet, View } from "react-native"
+import { Dropdown } from "react-native-element-dropdown"
 
 const WalletModal = () => {
-  const { user, updateUserData } = useAuth()
+  const { user } = useAuth()
   const [wallet, setWalletData] = useState<WalletType>({
     name: "",
     image: null,
+    currencyCode: LEGACY_CURRENCY_CODE,
   })
 
   const [loading, setLoading] = useState(false)
+  const submitting = useRef(false)
   const router = useRouter()
 
   //retrieve data from wallte to update
-  const oldWallet: { name: string; image: string; id: string } =
+  const oldWallet: {
+    name: string
+    image: string
+    id: string
+    currencyCode?: string
+  } =
     useLocalSearchParams()
 
   useEffect(() => {
@@ -34,9 +46,20 @@ const WalletModal = () => {
       setWalletData({
         name: oldWallet?.name || "",
         image: oldWallet?.image || null,
+        currencyCode: oldWallet?.currencyCode || LEGACY_CURRENCY_CODE,
       })
+    } else {
+      setWalletData((current) => ({
+        ...current,
+        currencyCode: LEGACY_CURRENCY_CODE,
+      }))
     }
-  }, [])
+  }, [
+    oldWallet?.currencyCode,
+    oldWallet?.id,
+    oldWallet?.image,
+    oldWallet?.name,
+  ])
 
   //onsublmit function
   const onSubmit = async () => {
@@ -46,41 +69,56 @@ const WalletModal = () => {
       Alert.alert("Wallet", "Please enter wallet name")
       return
     }
-    console.log("wallet", wallet)
     if (!image) {
       image = require("@/public/images/splash-icon.png")
     }
-    console.log("images", image)
+    if (!user?.uid) {
+      Alert.alert("Wallet", "Sign in before saving a wallet.")
+      return
+    }
     const data: WalletType = {
       name,
       image,
       uid: user?.uid,
+      currencyCode: oldWallet?.id
+        ? oldWallet.currencyCode || LEGACY_CURRENCY_CODE
+        : wallet.currencyCode || LEGACY_CURRENCY_CODE,
     }
 
     if (oldWallet?.id) data.id = oldWallet?.id
 
+    if (submitting.current) return
+    submitting.current = true
     setLoading(true)
-    const result = await createOrUpdateWallet(data)
-    setLoading(false)
-    if (result.success) {
-      //update user
-      router.back()
-    } else {
-      Alert.alert("Wallet", result.msg)
+    try {
+      const result = await createOrUpdateWallet(data)
+      if (result.success) {
+        router.back()
+      } else {
+        Alert.alert("Wallet", result.msg)
+      }
+    } finally {
+      submitting.current = false
+      setLoading(false)
     }
   }
 
   const OnDelete = async () => {
     if (!oldWallet?.id) return
+    if (submitting.current) return
+    submitting.current = true
     setLoading(true)
-    const result = await deleteWallet(oldWallet?.id)
-    setLoading(false)
-    if (result.success) {
-      //update user
-      router.back()
-      Alert.alert("Wallet", "Wallet deleted successfully")
-    } else {
-      Alert.alert("Wallet", result.msg)
+    try {
+      const result = await deleteWallet(oldWallet?.id)
+      if (result.success) {
+        router.back()
+        Alert.alert("Wallet", "Wallet deleted successfully")
+      } else {
+        Alert.alert("Wallet", result.msg)
+      }
+    } finally {
+      submitting.current = false
+      setLoading(false)
     }
   }
 
@@ -88,7 +126,7 @@ const WalletModal = () => {
   const showDeleteAlert = () => {
     Alert.alert(
       "Confirm",
-      "Are you sure you want to delete this wallet?  \nThis action will delete all data related to this wallet.",
+      "Are you sure you want to delete this wallet? Wallets containing transactions cannot be deleted.",
       [
         { text: "Cancel", onPress: () => {}, style: "cancel" },
         {
@@ -121,6 +159,38 @@ const WalletModal = () => {
                 setWalletData({ ...wallet, name: value })
               }
             />
+          </View>
+          <View style={styles.inputContainer}>
+            <Typo color={colors.neutral200}>Currency</Typo>
+            {oldWallet?.id ? (
+              <View style={styles.currencyDisplay}>
+                <Typo color={colors.white}>
+                  {wallet.currencyCode || LEGACY_CURRENCY_CODE}
+                </Typo>
+              </View>
+            ) : (
+              <Dropdown
+                style={styles.currencyDropdown}
+                activeColor={colors.neutral700}
+                selectedTextStyle={styles.currencyText}
+                placeholderStyle={styles.currencyText}
+                iconStyle={styles.currencyIcon}
+                itemTextStyle={styles.currencyText}
+                itemContainerStyle={styles.currencyItem}
+                containerStyle={styles.currencyList}
+                data={SUPPORTED_CURRENCY_CODES.map((code) => ({
+                  label: code,
+                  value: code,
+                }))}
+                maxHeight={300}
+                labelField="label"
+                valueField="value"
+                value={wallet.currencyCode || LEGACY_CURRENCY_CODE}
+                onChange={(item) =>
+                  setWalletData({ ...wallet, currencyCode: item.value })
+                }
+              />
+            )}
           </View>
           <View style={styles.inputContainer}>
             <Typo color={colors.neutral200}>Choose an icon</Typo>
@@ -218,5 +288,35 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     gap: spacingY._10,
+  },
+  currencyDropdown: {
+    height: verticalScale(54),
+    borderWidth: 1,
+    borderColor: colors.neutral350,
+    paddingHorizontal: spacingX._15,
+    borderRadius: radius._15,
+  },
+  currencyDisplay: {
+    height: verticalScale(54),
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.neutral350,
+    paddingHorizontal: spacingX._15,
+    borderRadius: radius._15,
+  },
+  currencyText: {
+    color: colors.white,
+    fontSize: verticalScale(14),
+  },
+  currencyIcon: {
+    tintColor: colors.neutral350,
+  },
+  currencyList: {
+    backgroundColor: colors.neutral900,
+    borderRadius: radius._15,
+    borderColor: colors.neutral500,
+  },
+  currencyItem: {
+    borderRadius: radius._15,
   },
 })

@@ -24,7 +24,7 @@ const ExchangeRateModal = () => {
   const [baseCurrency, setBaseCurrency] = useState<string>("VND")
   const [amount, setAmount] = useState<string>("")
   const [loading, setLoading] = useState<boolean>(false)
-  // const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState<string>("")
 
   useEffect(() => {
@@ -33,8 +33,9 @@ const ExchangeRateModal = () => {
         setLoading(true)
         const response = await fetchCurrencies(baseCurrency)
         setCurrencies(response)
-      } catch (error) {
-        // setError(error as string)
+        setError(null)
+      } catch {
+        setError("Currency rates could not be loaded.")
       } finally {
         setLoading(false)
       }
@@ -70,6 +71,11 @@ const ExchangeRateModal = () => {
           contentContainerStyle={styles.scrollViewStyle}
           showsVerticalScrollIndicator={false}
         >
+          {error && (
+            <Typo color={colors.rose} size={14}>
+              {error}
+            </Typo>
+          )}
           {/* Currency Selection */}
           <View style={styles.inputContainer}>
             <Typo size={16} fontWeight="600" color={colors.neutral200}>

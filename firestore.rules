@@ -1,0 +1,442 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function supportedCurrency(currencyCode) {
+      return currencyCode is string
+        && currencyCode in [
+          'USD',
+          'INR',
+          'EUR',
+          'GBP',
+          'CAD',
+          'AUD',
+          'NZD',
+          'CHF',
+          'SGD',
+          'AED',
+          'BDT',
+          'BRL',
+          'CNY',
+          'MXN',
+          'NOK',
+          'PKR',
+          'PLN',
+          'SAR',
+          'SEK',
+          'ZAR'
+        ];
+    }
+
+    function walletPath(walletId) {
+      return /databases/$(database)/documents/wallets/$(walletId);
+    }
+
+    function transactionPath(transactionId) {
+      return /databases/$(database)/documents/transactions/$(transactionId);
+    }
+
+    function transactionTombstonePath(transactionId) {
+      return /databases/$(database)/documents/financialOperationTombstones/$(transactionId);
+    }
+
+    function hasWalletMutationMarker(walletId, transactionId) {
+      return exists(walletPath(walletId))
+        && existsAfter(walletPath(walletId))
+        && get(walletPath(walletId)).data.uid == request.auth.uid
+        && getAfter(walletPath(walletId)).data.uid == request.auth.uid
+        && getAfter(walletPath(walletId)).data.lastFinancialMutationId == transactionId;
+    }
+
+    function walletFinancialsChanged(walletId) {
+      return getAfter(walletPath(walletId)).data.diff(
+        get(walletPath(walletId)).data
+      ).affectedKeys().hasAny([
+        'amount',
+        'totalIncome',
+        'totalExpenses',
+        'amountMinorUnits',
+        'totalIncomeMinorUnits',
+        'totalExpensesMinorUnits'
+      ]);
+    }
+
+    function walletAmountMinor(data) {
+      return data.get('moneyVersion', 1) == 2
+        ? data.get('amountMinorUnits', -1)
+        : data.get('amount', -1) * 100;
+    }
+
+    function walletIncomeMinor(data) {
+      return data.get('moneyVersion', 1) == 2
+        ? data.get('totalIncomeMinorUnits', -1)
+        : data.get('totalIncome', -1) * 100;
+    }
+
+    function walletExpensesMinor(data) {
+      return data.get('moneyVersion', 1) == 2
+        ? data.get('totalExpensesMinorUnits', -1)
+        : data.get('totalExpenses', -1) * 100;
+    }
+
+    function transactionAmountMinor(data) {
+      return data.get('moneyVersion', 1) == 2
+        ? data.get('amountMinorUnits', -1)
+        : data.get('amount', -1) * 100;
+    }
+
+    function transactionIncomeEffectBefore(transactionId, walletId) {
+      let path = transactionPath(transactionId);
+      return exists(path)
+        && get(path).data.walletId == walletId
+        && get(path).data.type == 'income'
+        ? transactionAmountMinor(get(path).data)
+        : 0;
+    }
+
+    function transactionExpenseEffectBefore(transactionId, walletId) {
+      let path = transactionPath(transactionId);
+      return exists(path)
+        && get(path).data.walletId == walletId
+        && get(path).data.type == 'expense'
+        ? transactionAmountMinor(get(path).data)
+        : 0;
+    }
+
+    function transactionIncomeEffectAfter(transactionId, walletId) {
+      let path = transactionPath(transactionId);
+      return existsAfter(path)
+        && getAfter(path).data.walletId == walletId
+        && getAfter(path).data.type == 'income'
+        ? transactionAmountMinor(getAfter(path).data)
+        : 0;
+    }
+
+    function transactionExpenseEffectAfter(transactionId, walletId) {
+      let path = transactionPath(transactionId);
+      return existsAfter(path)
+        && getAfter(path).data.walletId == walletId
+        && getAfter(path).data.type == 'expense'
+        ? transactionAmountMinor(getAfter(path).data)
+        : 0;
+    }
+
+    function transactionPresentBefore(transactionId, walletId) {
+      let path = transactionPath(transactionId);
+      return exists(path) && get(path).data.walletId == walletId;
+    }
+
+    function transactionPresentAfter(transactionId, walletId) {
+      let path = transactionPath(transactionId);
+      return existsAfter(path) && getAfter(path).data.walletId == walletId;
+    }
+
+    function walletFinancialMutationOwned(walletId, transactionId) {
+      let path = transactionPath(transactionId);
+      return (
+        exists(path)
+        && get(path).data.uid == request.auth.uid
+        && get(path).data.walletId == walletId
+      ) || (
+        existsAfter(path)
+        && getAfter(path).data.uid == request.auth.uid
+        && getAfter(path).data.walletId == walletId
+      );
+    }
+
+    function validTransactionTombstoneCreate(transactionId) {
+      let existingTransaction = get(transactionPath(transactionId)).data;
+      let walletId = existingTransaction.walletId;
+      return request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && existingTransaction.uid == request.auth.uid
+        && !existsAfter(transactionPath(transactionId))
+        && hasWalletMutationMarker(walletId, transactionId)
+        && walletFinancialsChanged(walletId);
+    }
+
+    function walletFinancialAmountsMatch(walletId, transactionId) {
+      let beforeIncome = transactionIncomeEffectBefore(transactionId, walletId);
+      let beforeExpense = transactionExpenseEffectBefore(transactionId, walletId);
+      let afterIncome = transactionIncomeEffectAfter(transactionId, walletId);
+      let afterExpense = transactionExpenseEffectAfter(transactionId, walletId);
+      return walletAmountMinor(request.resource.data)
+          == walletAmountMinor(resource.data) - beforeIncome + beforeExpense
+            + afterIncome - afterExpense
+        && walletIncomeMinor(request.resource.data)
+          == walletIncomeMinor(resource.data) - beforeIncome + afterIncome
+        && walletExpensesMinor(request.resource.data)
+          == walletExpensesMinor(resource.data) - beforeExpense + afterExpense;
+    }
+
+    function walletTransactionCountMatches(walletId, transactionId) {
+      let beforeCount = resource.data.get('transactionCount', null);
+      let afterCount = request.resource.data.get('transactionCount', null);
+      return beforeCount == null
+        ? afterCount == null
+        : (
+          beforeCount is int
+          && afterCount is int
+          && afterCount >= 0
+          && afterCount == beforeCount - (
+            transactionPresentBefore(transactionId, walletId) ? 1 : 0
+          ) + (
+            transactionPresentAfter(transactionId, walletId) ? 1 : 0
+          )
+        );
+    }
+
+    function walletFinancialUpdateMatches(walletId) {
+      let transactionId = request.resource.data.lastFinancialMutationId;
+      return transactionId is string
+        && walletFinancialMutationOwned(walletId, transactionId)
+        && walletFinancialAmountsMatch(walletId, transactionId)
+        && request.resource.data.moneyVersion == 2
+        && request.resource.data.amountMinorUnits is int
+        && request.resource.data.amountMinorUnits >= 0
+        && request.resource.data.totalIncomeMinorUnits is int
+        && request.resource.data.totalIncomeMinorUnits >= 0
+        && request.resource.data.totalExpensesMinorUnits is int
+        && request.resource.data.totalExpensesMinorUnits >= 0
+        && request.resource.data.amountMinorUnits == request.resource.data.amount * 100
+        && request.resource.data.totalIncomeMinorUnits == request.resource.data.totalIncome * 100
+        && request.resource.data.totalExpensesMinorUnits == request.resource.data.totalExpenses * 100
+        && supportedCurrency(request.resource.data.currencyCode)
+        && request.resource.data.currencyCode
+          == resource.data.get('currencyCode', 'USD')
+        && walletTransactionCountMatches(walletId, transactionId);
+    }
+
+    function validTransaction(data) {
+      return data.uid == request.auth.uid
+        && data.walletId is string
+        && data.walletId.size() > 0
+        && data.type in ['income', 'expense']
+        && data.amount is number
+        && data.amount > 0
+        && data.moneyVersion == 2
+        && data.amountMinorUnits is int
+        && data.amountMinorUnits > 0
+        && data.amountMinorUnits == data.amount * 100
+        && supportedCurrency(data.currencyCode)
+        && data.date is timestamp
+        && data.category is string
+        && (
+          data.type == 'income'
+          || data.category in [
+            'groceries',
+            'rent',
+            'utilities',
+            'transportation',
+            'entertainment',
+            'dining',
+            'health',
+            'insurance',
+            'savings',
+            'clothing',
+            'personal',
+            'others'
+          ]
+        )
+        && (
+          data.type == 'expense'
+          || data.category == ''
+          || data.category in [
+            'groceries',
+            'rent',
+            'utilities',
+            'transportation',
+            'entertainment',
+            'dining',
+            'health',
+            'insurance',
+            'savings',
+            'clothing',
+            'personal',
+            'others'
+          ]
+        )
+        && data.description is string
+        && (
+          data.image == null
+          || (
+            data.image is string
+            && data.image.matches('^https://res.cloudinary.com/.+')
+          )
+        );
+    }
+
+    function validTransactionCreate(transactionId) {
+      let walletId = request.resource.data.walletId;
+      return !exists(transactionTombstonePath(transactionId))
+        && validTransaction(request.resource.data)
+        && hasWalletMutationMarker(walletId, transactionId)
+        && walletFinancialsChanged(walletId)
+        && getAfter(walletPath(walletId)).data.currencyCode
+          == request.resource.data.currencyCode;
+    }
+
+    function validFinancialTransactionUpdate(transactionId) {
+      let oldWalletId = resource.data.walletId;
+      let newWalletId = request.resource.data.walletId;
+      return !exists(transactionTombstonePath(transactionId))
+        && request.resource.data.currencyCode
+          == resource.data.get('currencyCode', 'USD')
+        && hasWalletMutationMarker(newWalletId, transactionId)
+        && getAfter(walletPath(newWalletId)).data.currencyCode
+          == request.resource.data.currencyCode
+        && (
+          oldWalletId == newWalletId
+          || (
+            hasWalletMutationMarker(oldWalletId, transactionId)
+            && getAfter(walletPath(oldWalletId)).data.currencyCode
+              == request.resource.data.currencyCode
+          )
+        );
+    }
+
+    match /wallets/{walletId} {
+      allow get: if signedIn()
+        && (!exists(walletPath(walletId))
+          || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'name',
+          'image',
+          'amount',
+          'totalIncome',
+          'totalExpenses',
+          'amountMinorUnits',
+          'totalIncomeMinorUnits',
+          'totalExpensesMinorUnits',
+          'moneyVersion',
+          'currencyCode',
+          'transactionCount',
+          'created'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.moneyVersion == 2
+        && supportedCurrency(request.resource.data.currencyCode)
+        && request.resource.data.amount == 0
+        && request.resource.data.totalIncome == 0
+        && request.resource.data.totalExpenses == 0
+        && request.resource.data.amountMinorUnits == 0
+        && request.resource.data.totalIncomeMinorUnits == 0
+        && request.resource.data.totalExpensesMinorUnits == 0
+        && request.resource.data.transactionCount == 0;
+
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'image'])
+            && request.resource.data.amount == resource.data.amount
+            && request.resource.data.totalIncome == resource.data.totalIncome
+            && request.resource.data.totalExpenses == resource.data.totalExpenses
+            && request.resource.data.get('lastFinancialMutationId', null)
+              == resource.data.get('lastFinancialMutationId', null)
+          )
+          || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'amount',
+              'totalIncome',
+              'totalExpenses',
+              'amountMinorUnits',
+              'totalIncomeMinorUnits',
+              'totalExpensesMinorUnits',
+              'moneyVersion',
+              'currencyCode',
+              'transactionCount',
+              'lastFinancialMutationId'
+            ])
+            && walletFinancialUpdateMatches(walletId)
+          )
+        );
+
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && resource.data.get('transactionCount', null) is int
+        && resource.data.transactionCount == 0;
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if signedIn()
+        && (!exists(transactionPath(transactionId))
+          || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if signedIn()
+        && validTransactionCreate(transactionId);
+
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && !exists(transactionTombstonePath(transactionId))
+        && validTransaction(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'type',
+          'amount',
+          'category',
+          'date',
+          'description',
+          'image',
+          'uid',
+          'walletId',
+          'amountMinorUnits',
+          'moneyVersion',
+          'currencyCode'
+        ])
+        && (
+          (
+            request.resource.data.type == resource.data.type
+            && request.resource.data.amount == resource.data.amount
+            && request.resource.data.walletId == resource.data.walletId
+            && request.resource.data.amountMinorUnits
+              == resource.data.amountMinorUnits
+            && request.resource.data.moneyVersion == resource.data.moneyVersion
+            && request.resource.data.currencyCode == resource.data.currencyCode
+          )
+          || validFinancialTransactionUpdate(transactionId)
+        );
+
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && existsAfter(transactionTombstonePath(transactionId))
+        && getAfter(transactionTombstonePath(transactionId)).data.uid
+          == request.auth.uid
+        && walletFinancialsChanged(resource.data.walletId)
+        && hasWalletMutationMarker(resource.data.walletId, transactionId);
+    }
+
+    match /financialOperationTombstones/{transactionId} {
+      allow get: if signedIn()
+        && (!exists(transactionTombstonePath(transactionId))
+          || resource.data.uid == request.auth.uid);
+      allow list: if false;
+      allow create: if signedIn()
+        && exists(transactionPath(transactionId))
+        && validTransactionTombstoneCreate(transactionId);
+      allow update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get, list: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.get('uid', userId) == userId;
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && resource.data.get('uid', userId) == userId
+        && request.resource.data.get('uid', userId) == userId;
+      allow delete: if false;
+    }
+  }
+}

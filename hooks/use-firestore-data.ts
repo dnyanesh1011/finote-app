@@ -1,34 +1,43 @@
 import { firestore } from "@/config/firebase";
 import {
   collection,
+  DocumentData,
   onSnapshot,
   query,
+  Query,
   QueryConstraint,
-  DocumentData,
 } from "firebase/firestore";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export const useFirestoreData = <T = DocumentData>(
   collectionName: string,
   constraints: QueryConstraint[] = [],
   enabled: boolean = true
 ) => {
-  const [data, setData] = useState<(T & { id: string })[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-
-  const firestoreQuery =
-    collectionName && constraints.length > 0
-      ? query(collection(firestore, collectionName), ...constraints)
-      : null;
+  const firestoreQuery = useMemo<Query<DocumentData> | null>(
+    () =>
+      collectionName && constraints.length > 0
+        ? query(collection(firestore, collectionName), ...constraints)
+        : null,
+    [collectionName, constraints]
+  );
+  const [result, setResult] = useState<{
+    query: Query<DocumentData> | null;
+    data: (T & { id: string })[];
+    error: string | null;
+    loading: boolean;
+  }>({ query: null, data: [], error: null, loading: true });
 
   useEffect(() => {
+    let active = true;
     if (!enabled || !firestoreQuery) {
-      setLoading(false);
-      return;
+      setResult({ query: firestoreQuery, data: [], error: null, loading: false });
+      return () => {
+        active = false;
+      };
     }
 
-    setLoading(true);
+    setResult({ query: firestoreQuery, data: [], error: null, loading: true });
 
     const unsubscribe = onSnapshot(
       firestoreQuery,
@@ -37,19 +46,40 @@ export const useFirestoreData = <T = DocumentData>(
           id: doc.id,
           ...doc.data(),
         })) as (T & { id: string })[];
-        setData(fetchedData);
-        setError(null);
-        setLoading(false);
+        if (active) {
+          setResult({
+            query: firestoreQuery,
+            data: fetchedData,
+            error: null,
+            loading: false,
+          });
+        }
       },
       (err) => {
         console.error("Firestore error:", err);
-        setError(err.message);
-        setLoading(false);
+        if (active) {
+          setResult({
+            query: firestoreQuery,
+            data: [],
+            error: err.message,
+            loading: false,
+          });
+        }
       }
     );
 
-    return () => unsubscribe();
-  }, [enabled]);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [enabled, firestoreQuery]);
 
-  return { data, loading, error };
+  if (result.query !== firestoreQuery) {
+    return {
+      data: [],
+      loading: enabled && Boolean(firestoreQuery),
+      error: null,
+    };
+  }
+  return { data: result.data, loading: result.loading, error: result.error };
 };

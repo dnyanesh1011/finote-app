@@ -4,14 +4,21 @@ import { FontAwesome } from "@expo/vector-icons"
 import React from "react"
 import { StyleSheet, View } from "react-native"
 import Typo from "./typo"
+import { formatCurrency } from "@/utils/money"
 
 type Props = {
   type: "Income" | "Expense"
   amount: number
+  currencyCode?: string
   containerStyle?: any
 }
 
-const StatCard = ({ type, amount, containerStyle }: Props) => {
+const StatCard = ({
+  type,
+  amount,
+  currencyCode = "USD",
+  containerStyle,
+}: Props) => {
   return (
     <View style={[styles.container, containerStyle]}>
       <View
@@ -36,7 +43,7 @@ const StatCard = ({ type, amount, containerStyle }: Props) => {
           color={type === "Income" ? colors.green : colors.rose}
           size={12}
         >
-          ${amount.toFixed(2)}
+          {formatCurrency(amount, currencyCode)}
         </Typo>
       </View>
     </View>

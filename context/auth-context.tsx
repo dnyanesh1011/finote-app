@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AuthContextType, UserType } from "@/types";
 import {
   createUserWithEmailAndPassword,
@@ -10,8 +10,8 @@ import {
   updatePassword as firebaseUpdatePassword,
 } from "firebase/auth";
 import { auth, firestore } from "@/config/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "expo-router";
+import { ensureUserProfile } from "@/services/user-profile";
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
@@ -20,6 +20,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<UserType>(null);
   const [initializing, setInitializing] = useState(true);
+  const authGeneration = useRef(0);
   const router = useRouter();
 
   // Handle navigation based on authentication state
@@ -40,15 +41,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   // Handle normal sign in status change
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      const generation = ++authGeneration.current;
       if (firebaseUser) {
         setUser({
           uid: firebaseUser.uid,
           email: firebaseUser.email,
           name: firebaseUser.displayName,
         });
-        updateUserData(firebaseUser.uid);
+        void ensureUserProfile(firestore, {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          name: firebaseUser.displayName,
+          image: null,
+        })
+          .then((profile) => {
+            if (
+              auth.currentUser?.uid === firebaseUser.uid &&
+              authGeneration.current === generation
+            ) {
+              setUser(profile);
+            }
+          })
+          .catch(() => {
+            if (
+              auth.currentUser?.uid === firebaseUser.uid &&
+              authGeneration.current === generation
+            ) {
+              console.error("Could not load or recover the signed-in user profile.");
+            }
+          });
       } else {
-        // user is signed out
         setUser(null);
       }
       if (initializing) {
@@ -65,7 +87,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       return { success: true };
     } catch (error: any) {
       let msg = error.message;
-      console.log(msg);
       if (msg === "Firebase: Error (auth/invalid-credential).") {
         msg = "Wrong credentials";
       }
@@ -93,11 +114,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         email,
         password
       );
-      await setDoc(doc(firestore, "users", response?.user?.uid), {
-        name,
-        email,
-        uid: response?.user?.uid,
-      });
+      await ensureUserProfile(
+        firestore,
+        {
+          uid: response.user.uid,
+          email: response.user.email,
+          name: response.user.displayName,
+          image: null,
+        },
+        name
+      );
       return { success: true };
     } catch (error: any) {
       let msg = error.message;
@@ -127,23 +153,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   // update user data
   const updateUserData = async (uid: string) => {
     try {
-      const docRef = doc(firestore, "users", uid);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        const userData: UserType = {
-          uid: data?.uid,
-          email: data?.email || null,
-          name: data?.name || null,
-          image: data?.image || null,
-        };
-        setUser({ ...userData });
-      } else {
-        // doc.data() will be undefined in this case
-        console.log("No such document!");
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser || firebaseUser.uid !== uid) return;
+      const generation = authGeneration.current;
+      const profile = await ensureUserProfile(firestore, {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        name: firebaseUser.displayName,
+        image: null,
+      });
+      if (
+        auth.currentUser?.uid === uid &&
+        authGeneration.current === generation
+      ) {
+        setUser(profile);
       }
-    } catch (error) {
-      console.error("Error fetching user data:", error);
+    } catch {
+      console.error("Could not load or recover the signed-in user profile.");
     }
   };
 
@@ -164,7 +190,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       return { success: true, msg: "Cập nhật mật khẩu thành công" };
     } catch (error: any) {
-      console.log("error updating password: ", error);
       let msg = error.message;
       if (msg.includes("(auth/invalid-credential)")) {
         msg = "Mật khẩu cũ không chính xác";
@@ -191,7 +216,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       return { success: true };
     } catch (error: any) {
-      console.error("Logout error:", error);
+      console.error("Could not sign out the current user.");
       return { success: false, msg: error.message };
     }
   };

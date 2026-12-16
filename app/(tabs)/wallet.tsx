@@ -1,5 +1,5 @@
 import { FlatList, StyleSheet, TouchableOpacity, View } from "react-native";
-import React from "react";
+import React, { useMemo } from "react";
 import ScreenWrapper from "@/components/screen-wrapper";
 import Typo from "@/components/typo";
 import { colors, radius, spacingX, spacingY } from "@/constants/theme";
@@ -12,28 +12,30 @@ import { orderBy, where } from "firebase/firestore";
 import { useAuth } from "@/context/auth-context";
 import WalletListItem from "@/components/wallet-list-item";
 import Loading from "@/components/loading";
+import { formatWalletAggregate } from "@/utils/money";
 
 export default function Wallet() {
   const router = useRouter();
   const { user } = useAuth();
 
+  const walletConstraints = useMemo(
+    () =>
+      user?.uid
+        ? [where("uid", "==", user.uid), orderBy("created", "desc")]
+        : [],
+    [user?.uid]
+  );
   const {
     data: wallets,
     loading,
     error,
-  } = useFirestoreData<WalletType>("wallets", [
-    where("uid", "==", user?.uid),
-    orderBy("created", "desc"),
-  ]);
+  } = useFirestoreData<WalletType>(
+    "wallets",
+    walletConstraints,
+    Boolean(user?.uid)
+  );
 
   // console.log("wallets", wallets);
-
-  // Fetch total balance from API
-  const getTotalBalance = () =>
-    wallets.reduce((total, item) => {
-      total += (item.amount || 0);
-      return total;
-    }, 0);
 
   return (
     <ScreenWrapper style={{ backgroundColor: colors.black }}>
@@ -42,7 +44,9 @@ export default function Wallet() {
         <View style={styles.balanceView}>
           <View style={{ alignItems: "center" }}>
             <Typo size={32} fontWeight={"600"}>
-              $ {getTotalBalance()?.toFixed(2)}
+              {loading
+                ? "----"
+                : formatWalletAggregate(wallets, "amount", "amountMinorUnits")}
             </Typo>
             <Typo size={16} color={colors.neutral350}>
               Total Balance

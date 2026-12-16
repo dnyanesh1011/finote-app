@@ -1,6 +1,7 @@
 import { colors, radius, spacingX } from "@/constants/theme"
 import { WalletType } from "@/types"
 import { verticalScale } from "@/utils/styling"
+import { formatCurrency, readCurrencyCode } from "@/utils/money"
 import { Image } from "expo-image"
 import { Router } from "expo-router"
 import * as Icons from "phosphor-react-native"
@@ -26,6 +27,7 @@ const WalletListItem = ({
         id: item?.id,
         name: item?.name,
         image: item?.image,
+        currencyCode: readCurrencyCode(item),
       },
     })
   }
@@ -48,7 +50,7 @@ const WalletListItem = ({
         <View style={styles.nameContainer}>
           <Typo size={16}>{item?.name}</Typo>
           <Typo size={14} color={colors.neutral400}>
-            ${item?.amount}
+            {formatCurrency(item?.amount || 0, readCurrencyCode(item))}
           </Typo>
         </View>
         <Icons.CaretRight

@@ -2,11 +2,12 @@ import { colors, spacingX, spacingY } from "@/constants/theme"
 import { useAuth } from "@/context/auth-context"
 import { useFirestoreData } from "@/hooks/use-firestore-data"
 import { WalletType } from "@/types"
+import { formatWalletAggregate } from "@/utils/money"
 import { scale, verticalScale } from "@/utils/styling"
 import { router } from "expo-router"
 import { orderBy, where } from "firebase/firestore"
 import * as Icons from "phosphor-react-native"
-import React from "react"
+import React, { useMemo } from "react"
 import {
   ImageBackground,
   StyleSheet,
@@ -19,9 +20,13 @@ const HomeCard = () => {
   const { user } = useAuth()
 
   // Fetch wallet data
-  const walletConstraints = user?.uid
-    ? [where("uid", "==", user.uid), orderBy("created", "desc")]
-    : []
+  const walletConstraints = useMemo(
+    () =>
+      user?.uid
+        ? [where("uid", "==", user.uid), orderBy("created", "desc")]
+        : [],
+    [user?.uid],
+  )
 
   const {
     data: wallets,
@@ -29,18 +34,18 @@ const HomeCard = () => {
     loading: walletLoading,
   } = useFirestoreData<WalletType>("wallets", walletConstraints, !!user?.uid)
 
-  // Calculate total balance
-  const getTotalBalance = () => {
-    return wallets.reduce(
-      (totals: any, item: WalletType) => {
-        totals.balance = totals.balance + Number(item.amount)
-        totals.income = totals.income + Number(item.totalIncome)
-        totals.expenses = totals.expenses + Number(item.totalExpenses)
-        return totals
-      },
-      { balance: 0, income: 0, expenses: 0 },
-    )
-  }
+  const formattedTotals = useMemo(
+    () => ({
+      balance: formatWalletAggregate(wallets, "amount", "amountMinorUnits"),
+      income: formatWalletAggregate(wallets, "totalIncome", "totalIncomeMinorUnits"),
+      expenses: formatWalletAggregate(
+        wallets,
+        "totalExpenses",
+        "totalExpensesMinorUnits",
+      ),
+    }),
+    [wallets],
+  )
   return (
     <ImageBackground
       source={require("@/public/images/card.png")}
@@ -63,8 +68,13 @@ const HomeCard = () => {
             </TouchableOpacity>
           </View>
           <Typo size={30} color={colors.black} fontWeight={"bold"}>
-            $ {walletLoading ? "----" : getTotalBalance()?.balance?.toFixed(2)}
+            {walletLoading ? "----" : formattedTotals.balance}
           </Typo>
+          {error && (
+            <Typo size={12} color={colors.rose}>
+              {error}
+            </Typo>
+          )}
         </View>
         {/* //total income expense */}
         <View style={styles.stats}>
@@ -84,8 +94,7 @@ const HomeCard = () => {
             </View>
             <View style={{ alignSelf: "center" }}>
               <Typo size={15} color={colors.green} fontWeight={"600"}>
-                ${" "}
-                {walletLoading ? "----" : getTotalBalance()?.income?.toFixed(2)}
+                {walletLoading ? "----" : formattedTotals.income}
               </Typo>
             </View>
           </View>
@@ -105,10 +114,9 @@ const HomeCard = () => {
             </View>
             <View style={{ alignSelf: "center" }}>
               <Typo size={15} color={colors.rose} fontWeight={"600"}>
-                ${" "}
                 {walletLoading
                   ? "----"
-                  : getTotalBalance()?.expenses?.toFixed(2)}
+                  : formattedTotals.expenses}
               </Typo>
             </View>
           </View>

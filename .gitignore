@@ -22,6 +22,30 @@ ios
 .dust
 
 # env files
+.env.*
+!.env.example
+*.backup
+*.bak
+/structure.txt
+/dependencies.txt
+credentials*.json
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+*.pfx
+*.keystore
+*.jks
+backups/
+exports/
+*.export_metadata
+*export*.json
+*backup*.json
+*approvals*.json
+*candidate*.json
+*report*.json
+approved-wallet-currencies.json
 .env
 .env.local
 .env.development.local
@@ -32,6 +56,8 @@ ios
 .metro-health-check*
 
 # debug
+firebase-debug.log
+firestore-debug.log
 npm-debug.*
 yarn-debug.*
 yarn-error.*

@@ -35,18 +35,19 @@ export const transformCurrencyData = (
 export const fetchCurrencies = async (
   base_currency: string
 ): Promise<CurrencyType[]> => {
-  try {
-    const response = base_currency
-      ? await fetch(
-          `${CURRENCY_CONFIG.API_URL}apikey=${CURRENCY_CONFIG.API_KEY}&currencies=${CURRENCY_CONFIG.currencies}&base_currency=${base_currency}`
-        )
-      : await fetch(
-          `${CURRENCY_CONFIG.API_URL}apikey=${CURRENCY_CONFIG.API_KEY}&currencies=${CURRENCY_CONFIG.currencies}`
-        );
-    const data: CurrencyApiResponse = await response.json();
-    return transformCurrencyData(data);
-  } catch (error) {
-    console.error("Error fetching currencies:", error);
-    throw error;
+  const response = base_currency
+    ? await fetch(
+        `${CURRENCY_CONFIG.API_URL}apikey=${CURRENCY_CONFIG.API_KEY}&currencies=${CURRENCY_CONFIG.currencies}&base_currency=${base_currency}`
+      )
+    : await fetch(
+        `${CURRENCY_CONFIG.API_URL}apikey=${CURRENCY_CONFIG.API_KEY}&currencies=${CURRENCY_CONFIG.currencies}`
+      );
+  if (!response.ok) {
+    throw new Error("Currency rates could not be loaded.");
   }
+  const data = (await response.json()) as CurrencyApiResponse;
+  if (!data || !data.data || typeof data.data !== "object") {
+    throw new Error("Currency service returned an invalid response.");
+  }
+  return transformCurrencyData(data);
 };

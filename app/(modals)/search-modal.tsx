@@ -2,10 +2,11 @@ import BackButton from "@/components/back-button"
 import HeaderComponent from "@/components/header"
 import ModalWrapper from "@/components/modal-wrapper"
 import TextInput from "@/components/text-input"
+import Typo from "@/components/typo"
 import { colors, spacingX, spacingY } from "@/constants/theme"
 import { TransactionType } from "@/types"
 import { scale } from "@/utils/styling"
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { ScrollView, StyleSheet, View } from "react-native"
 
 import { TransactionList } from "@/components/transaction-list"
@@ -16,15 +17,24 @@ import { orderBy, where } from "firebase/firestore"
 const SearchModal = () => {
   const { user } = useAuth()
 
-  const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState("")
 
-  const constraints = [where("uid", "==", user?.uid), orderBy("date", "desc")]
+  const constraints = useMemo(
+    () =>
+      user?.uid
+        ? [where("uid", "==", user.uid), orderBy("date", "desc")]
+        : [],
+    [user?.uid],
+  )
   const {
     data: allTransactions,
     error,
-    loading: recentTransactionsLoading,
-  } = useFirestoreData<TransactionType>("transactions", constraints)
+    loading,
+  } = useFirestoreData<TransactionType>(
+    "transactions",
+    constraints,
+    Boolean(user?.uid),
+  )
 
   // console.log("Total transactions: ", allTransactions.length);
 
@@ -67,6 +77,11 @@ const SearchModal = () => {
 
         <ScrollView contentContainerStyle={styles.form}>
           {/* list of all transactions */}
+          {error && (
+            <Typo size={14} color={colors.rose}>
+              {error}
+            </Typo>
+          )}
           <TransactionList
             loading={loading}
             data={filteredTransactions}

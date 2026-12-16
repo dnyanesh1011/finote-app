@@ -1,5 +1,5 @@
 import SegmentedControl from "@react-native-segmented-control/segmented-control";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { BarChart } from "react-native-gifted-charts";
 import HeaderComponent from "@/components/header";
@@ -14,6 +14,7 @@ import {
 	fetchYearlyStats,
 } from "@/services/transaction-service";
 import { scale, verticalScale } from "@/utils/styling";
+import { formatChartAxisCurrency } from "@/utils/money";
 
 const isIos = Platform.OS === "ios";
 
@@ -23,62 +24,48 @@ export default function Statistic() {
 	const [chartData, setChartData] = useState([]);
 	const [chartLoading, setChartLoading] = useState(false);
 	const [transactions, setTransactions] = useState([]);
+	const [currencyCode, setCurrencyCode] = useState("USD");
+	const requestGeneration = useRef(0);
+
+	const loadStats = useCallback(async () => {
+		const requestId = ++requestGeneration.current;
+		if (!user?.uid) {
+			setChartData([]);
+			setTransactions([]);
+			setChartLoading(false);
+			return;
+		}
+		setChartLoading(true);
+		try {
+			const fetchStats = [
+				fetchWeeklyStats,
+				fetchMonthlyStats,
+				fetchYearlyStats,
+			][activeIndex];
+			const result = await fetchStats(user.uid);
+			if (requestGeneration.current !== requestId) return;
+			if (result.success) {
+				setChartData(result.data.stats);
+				setTransactions(result.data.transactions);
+				setCurrencyCode(result.data.currencyCode);
+			} else {
+				setChartData([]);
+				setTransactions([]);
+				Alert.alert("Statistics", result.msg || "Could not load statistics.");
+			}
+		} finally {
+			if (requestGeneration.current === requestId) {
+				setChartLoading(false);
+			}
+		}
+	}, [activeIndex, user?.uid]);
 
 	useEffect(() => {
-		if (activeIndex === 0) {
-			getWeeklyStats();
-		}
-		if (activeIndex === 1) {
-			getMonthlyStats();
-		}
-		if (activeIndex === 2) {
-			getYearlyStats();
-		}
-	}, [activeIndex]);
-
-	//functions to gets stats
-
-	const getWeeklyStats = async () => {
-		//get weekly stats
-		setChartLoading(true);
-		const result = await fetchWeeklyStats(user?.uid as string);
-		setChartLoading(false);
-		if (result.success) {
-			setChartData(result?.data?.stats);
-			setTransactions(result?.data?.transactions);
-		} else {
-			console.log(result.msg);
-			Alert.alert("Error", result.msg);
-		}
-	};
-
-	const getMonthlyStats = async () => {
-		//get monthly stats
-		setChartLoading(true);
-		const result = await fetchMonthlyStats(user?.uid as string);
-		setChartLoading(false);
-		if (result.success) {
-			setChartData(result?.data?.stats);
-			setTransactions(result?.data?.transactions);
-		} else {
-			console.log(result.msg);
-			Alert.alert("Error", result.msg);
-		}
-	};
-
-	const getYearlyStats = async () => {
-		//get yearly stats
-		setChartLoading(true);
-		const result = await fetchYearlyStats(user?.uid as string);
-		setChartLoading(false);
-		if (result.success) {
-			setChartData(result?.data?.stats);
-			setTransactions(result?.data?.transactions);
-		} else {
-			console.log(result.msg);
-			Alert.alert("Error", result.msg);
-		}
-	};
+		void loadStats();
+		return () => {
+			requestGeneration.current += 1;
+		};
+	}, [loadStats]);
 
 	return (
 		<ScreenWrapper>
@@ -110,7 +97,9 @@ export default function Statistic() {
 							roundedBottom
 							// hideRules
 							rulesColor={colors.neutral700}
-							yAxisLabelPrefix="$"
+							formatYLabel={(label) =>
+								formatChartAxisCurrency(Number(label), currencyCode)
+							}
 							yAxisThickness={0}
 							xAxisThickness={0}
 							// yAxisLabelWidth={

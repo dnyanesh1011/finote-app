@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
-import React from "react";
+import React, { useMemo } from "react";
 import ButtonComponent from "@/components/button";
 import { colors, spacingX, spacingY } from "@/constants/theme";
 import Typo from "@/components/typo";
@@ -20,9 +20,13 @@ const Home = () => {
   const router = useRouter();
 
   // Fetch recent transactions data
-  const constraints = user?.uid
-    ? [where("uid", "==", user.uid), orderBy("date", "desc"), limit(30)]
-    : [];
+  const constraints = useMemo(
+    () =>
+      user?.uid
+        ? [where("uid", "==", user.uid), orderBy("date", "desc"), limit(30)]
+        : [],
+    [user?.uid]
+  );
 
   const {
     data: recentTransactions,
@@ -75,6 +79,11 @@ const Home = () => {
             emptyListMessage="No transactions at the moment!"
             title="Recent Transactions"
           />
+          {error && (
+            <Typo size={14} color={colors.rose}>
+              {error}
+            </Typo>
+          )}
         </ScrollView>
 
         {/* Floating action button */}

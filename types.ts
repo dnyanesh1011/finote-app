@@ -74,6 +74,9 @@ export type TransactionType = {
   id?: string;
   type: string;
   amount: number;
+  amountMinorUnits?: number;
+  moneyVersion?: number;
+  currencyCode?: string;
   category?: string;
   date: Date | Timestamp | string;
   description?: string;
@@ -171,6 +174,11 @@ export type WalletType = {
   amount?: number;
   totalIncome?: number;
   totalExpenses?: number;
+  amountMinorUnits?: number;
+  totalIncomeMinorUnits?: number;
+  totalExpensesMinorUnits?: number;
+  moneyVersion?: number;
+  currencyCode?: string;
   image: any;
   uid?: string;
   created?: Date;

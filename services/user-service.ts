@@ -1,17 +1,31 @@
 import { firestore } from "@/config/firebase";
+import { auth } from "@/config/firebase";
 import { doc, updateDoc } from "firebase/firestore";
 import { UserDataType } from "../types";
 import { ResponseType } from "../types";
 import { uploadFileToCloudinary } from "./images-service";
+import { ensureUserProfile } from "./user-profile";
 
 export const updateUser = async (
   uid: string,
   updatedData: UserDataType
 ): Promise<ResponseType> => {
   try {
-    if (updatedData.image && updatedData?.image?.uri) {
+    const currentUser = auth.currentUser;
+    if (!currentUser || currentUser.uid !== uid) {
+      throw new Error("You do not have permission to change this profile.");
+    }
+    await ensureUserProfile(firestore, {
+      uid,
+      email: currentUser.email,
+      name: currentUser.displayName,
+      image: null,
+    });
+
+    const data = { ...updatedData };
+    if (data.image && data.image?.uri) {
       const imageUploadRes = await uploadFileToCloudinary(
-        updatedData.image,
+        data.image,
         "expense-tracker-users"
       );
       if (!imageUploadRes.success) {
@@ -20,13 +34,18 @@ export const updateUser = async (
           msg: imageUploadRes.msg || "Failed to upload image.",
         };
       }
-      updatedData.image = imageUploadRes.data;
+      data.image = imageUploadRes.data;
     }
     const docRef = doc(firestore, "users", uid);
-    await updateDoc(docRef, updatedData);
+    await updateDoc(docRef, data);
     return { success: true, msg: "Updated Successfully" };
-  } catch (error: any) {
-    console.log("error updating user !", error);
-    return { success: false, msg: error.message };
+  } catch (error) {
+    return {
+      success: false,
+      msg:
+        error instanceof Error
+          ? error.message
+          : "Could not update the user profile.",
+    };
   }
 };

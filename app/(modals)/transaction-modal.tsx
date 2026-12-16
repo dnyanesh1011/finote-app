@@ -10,16 +10,27 @@ import { colors, radius, spacingX, spacingY } from "@/constants/theme"
 import { useAuth } from "@/context/auth-context"
 import { useFirestoreData } from "@/hooks/use-firestore-data"
 import {
+  createTransactionId,
   createOrUpdateTransaction,
   deleteTransaction,
 } from "@/services/transaction-service"
 import { TransactionType, WalletType } from "@/types"
 import { scale, verticalScale } from "@/utils/styling"
+import {
+  formatCurrency,
+  normalizeDecimalInput,
+  readCurrencyCode,
+} from "@/utils/money"
+import {
+  formatUtcCalendarDate,
+  utcCalendarDateForPicker,
+  utcMidnightFromPickerDate,
+} from "@/utils/reporting-date"
 import DateTimePicker from "@react-native-community/datetimepicker"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { orderBy, where } from "firebase/firestore"
 import * as Icons from "phosphor-react-native"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import {
   Alert,
   Platform,
@@ -45,16 +56,26 @@ const TransactionModal = () => {
 
   const [loading, setLoading] = useState(false)
   const [showDatePicker, setShowDatePicker] = useState(false)
+  const [submissionId] = useState(createTransactionId)
+  const submitting = useRef(false)
   const router = useRouter()
 
+  const walletConstraints = useMemo(
+    () =>
+      user?.uid
+        ? [where("uid", "==", user.uid), orderBy("created", "desc")]
+        : [],
+    [user?.uid],
+  )
   const {
     data: wallets,
     loading: walletLoading,
     error: walletError,
-  } = useFirestoreData<WalletType>("wallets", [
-    where("uid", "==", user?.uid),
-    orderBy("created", "desc"),
-  ])
+  } = useFirestoreData<WalletType>(
+    "wallets",
+    walletConstraints,
+    Boolean(user?.uid),
+  )
 
   //retrieve data from wallte to update
   const oldTransaction: any = useLocalSearchParams()
@@ -72,15 +93,25 @@ const TransactionModal = () => {
         amount: Number(oldTransaction?.amount),
         description: oldTransaction.description || "",
         category: oldTransaction.category || "",
-        date: new Date(oldTransaction.date),
+        date: utcCalendarDateForPicker(new Date(oldTransaction.date)),
         walletId: oldTransaction.walletId,
         image: oldTransaction?.image,
       })
     }
-  }, [])
+  }, [
+    oldTransaction?.amount,
+    oldTransaction.category,
+    oldTransaction.date,
+    oldTransaction.description,
+    oldTransaction?.id,
+    oldTransaction?.image,
+    oldTransaction?.type,
+    oldTransaction.walletId,
+  ])
 
   //onsublmit function
   const onSubmit = async () => {
+    if (submitting.current) return
     const { type, amount, description, category, date, walletId, image } =
       transaction
     if (
@@ -93,12 +124,16 @@ const TransactionModal = () => {
       Alert.alert("Transaction", "Please fill in all required fields")
       return
     }
+    if (!user?.uid) {
+      Alert.alert("Transaction", "Sign in before saving a transaction.")
+      return
+    }
     let transactionData: TransactionType = {
       type,
       amount,
       description,
       category,
-      date,
+      date: utcMidnightFromPickerDate(date as Date),
       walletId,
       image: image ? image : null,
       uid: user?.uid,
@@ -106,32 +141,45 @@ const TransactionModal = () => {
 
     // include transaction id
     if (oldTransaction?.id) transactionData.id = oldTransaction.id
+    submitting.current = true
     setLoading(true)
-    const result = await createOrUpdateTransaction(transactionData)
-    setLoading(false)
-    if (result.success) {
-      //update user
-      router.back()
-      Alert.alert("Transaction", "Transaction added successfully")
-    } else {
-      Alert.alert("Transaction", result.msg)
+    try {
+      const result = await createOrUpdateTransaction(
+        transactionData,
+        submissionId,
+      )
+      if (result.success) {
+        router.back()
+        Alert.alert(
+          "Transaction",
+          oldTransaction?.id
+            ? "Transaction updated successfully"
+            : "Transaction added successfully",
+        )
+      } else {
+        Alert.alert("Transaction", result.msg || "Could not save transaction.")
+      }
+    } finally {
+      submitting.current = false
+      setLoading(false)
     }
   }
 
   const OnDelete = async () => {
-    if (!oldTransaction?.id) return
+    if (!oldTransaction?.id || submitting.current) return
+    submitting.current = true
     setLoading(true)
-    const result = await deleteTransaction(
-      oldTransaction?.id,
-      oldTransaction?.walletId,
-    )
-    setLoading(false)
-    if (result!.success) {
-      //update user
-      router.back()
-      Alert.alert("Wallet", "Wallet deleted successfully")
-    } else {
-      Alert.alert("Wallet", result!.msg)
+    try {
+      const result = await deleteTransaction(oldTransaction.id)
+      if (result.success) {
+        router.back()
+        Alert.alert("Transaction", "Transaction deleted successfully")
+      } else {
+        Alert.alert("Transaction", result.msg || "Could not delete transaction.")
+      }
+    } finally {
+      submitting.current = false
+      setLoading(false)
     }
   }
 
@@ -205,6 +253,12 @@ const TransactionModal = () => {
           {/* inputContainer */}
           <View style={styles.inputContainer}>
             <Typo color={colors.neutral200}>Wallet</Typo>
+            {walletLoading && <Typo size={13}>Loading wallets...</Typo>}
+            {walletError && (
+              <Typo size={13} color={colors.rose}>
+                {walletError}
+              </Typo>
+            )}
             {/* drop down input */}
             <Dropdown
               style={styles.dropDownContainer}
@@ -213,7 +267,10 @@ const TransactionModal = () => {
               selectedTextStyle={styles.dropDownSelectedText}
               iconStyle={styles.dropDownIcon}
               data={wallets?.map((wallet) => ({
-                label: `${wallet?.name} ($ ${wallet.amount})`,
+                label: `${wallet?.name} (${formatCurrency(
+                  wallet.amount || 0,
+                  readCurrencyCode(wallet),
+                )})`,
                 value: wallet?.id,
               }))}
               maxHeight={300}
@@ -278,7 +335,7 @@ const TransactionModal = () => {
                 onPress={() => setShowDatePicker(true)}
               >
                 <Typo size={14}>
-                  {(transaction.date as Date).toLocaleDateString()}
+                  {formatUtcCalendarDate(transaction.date as Date)}
                 </Typo>
               </Pressable>
             )}
@@ -312,14 +369,15 @@ const TransactionModal = () => {
               Amount
             </Typo>
             <TextInputComponent
-              keyboardType="numeric"
+              keyboardType="decimal-pad"
               value={transaction.amount?.toString()}
-              onChangeText={(value) =>
+              onChangeText={(value) => {
+                const amountText = normalizeDecimalInput(value)
                 setTransactionData({
                   ...transaction,
-                  amount: Number(value.replace(/[^0-9]/g, "")),
+                  amount: Number(amountText),
                 })
-              }
+              }}
             />
           </View>
 

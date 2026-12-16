@@ -1,0 +1,31 @@
+# Finote engineering guide
+
+Read [development status](docs/development-status.md) first. Phase 1D verification is complete. Wait for explicit Phase 2 approval and scope. Preserve all worktree changes, including untracked files. No commits or pushes without approval.
+
+## Architecture and conventions
+
+- Expo SDK 54, React Native, TypeScript, Expo Router and pnpm. Keep routes in app/, shared UI in components/, auth in context/ and subscriptions in hooks/. Use existing services for Firebase Auth, Firestore, Cloudinary and currency access. Keep calculation helpers pure in utils/.
+- Validate at service boundaries. Scope reads and mutations to the authenticated UID. Keep financial writes in services/financial-operations.ts and wallet deletion in services/wallet-operations.ts. Maintain matching firestore.rules and emulator coverage. Add regression tests for every financial fix.
+- Atomically update history, balances, income, expenses and known counts for every affected wallet. Reverse the old effect on edits. Reject negative final balances. Preserve stable submission IDs and replay tombstones. Require a verified zero count for wallet deletion.
+- Use safe integer minor units for v2 and matching major-unit projections. Legacy integer major units require explicit currency confirmation before migration. Never infer currency or opening balance, mix currencies in totals or round invalid precision. Use UTC reporting boundaries. See docs/financial-integrity.md, especially Phase 1B and 1D.
+
+## Local verification on Windows
+
+Use the installed command shim under Restricted PowerShell. Keep policy unchanged. Use synthetic inputs and the demo-finote emulator only. Vitest disables dotenv loading.
+
+```powershell
+$env:EXPO_NO_DOTENV='1'
+$env:CI='1'
+$env:XDG_CONFIG_HOME=Join-Path $env:TEMP 'finote-demo-config'
+pnpm.cmd exec vitest run tests/money-migration-planner.test.ts tests/reconcile-wallets.test.ts
+pnpm.cmd test:emulator
+pnpm.cmd typecheck
+pnpm.cmd exec eslint .
+pnpm.cmd exec expo install --check
+npx.cmd --yes expo-doctor --verbose
+git diff --check
+git diff --cached --check
+git ls-files --others --exclude-standard
+```
+
+Review untracked files separately. Never inspect .env.local, expose secrets, use production data, deploy rules/indexes/functions, migrate live data, provision paid services, upgrade Expo, redesign UI or distribute builds under this scope. Keep exports and approvals outside Git. Follow docs/backup-restoration-runbook.md and docs/operational-architecture-adr.md.
