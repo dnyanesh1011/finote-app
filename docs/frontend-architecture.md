@@ -1,5 +1,13 @@
 # Finote frontend · Phase 2A
 
+## Motion contract
+
+Follow the [motion design system](motion-design-system.md) across navigation, feedback, controls, account flows and financial presentation. The accepted 2F.1 baseline takes precedence over future prototype ranges. Share tokens and keep motion independent from financial mutations.
+
+## Phase 2F.1 navigation
+
+[Navigation architecture and device checklist](phase-2f1-gesture-navigation.md). Expo Router retains the stack. Android modal routes use transparent presentation and a Reanimated panel. Wallet detail now has a stack entry. Keep the previous screen mounted for interactive reveal and register financial drafts with useDraftExit. The tab roots and auth screens have no custom back pan.
+
 ## Phase 2D update
 
 The signed-in screens now share device preferences and UID-scoped visibility. Read [Profile, Settings and Utilities](profile-settings-utilities.md) for the hydration boundary, profile image restrictions, bounded search and export behavior. Earlier audit tables describe previous phases.

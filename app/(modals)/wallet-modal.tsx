@@ -1,3 +1,4 @@
+import { useDraftExit } from "@/hooks/use-draft-exit";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { localTools } from "@/config/runtime";
 import { useSubmission } from "@/hooks/use-submission";
@@ -59,11 +60,13 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
   const [currency, setCurrency] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const original = useRef({ name, image }).current;
+  const exit = useDraftExit(name !== original.name || image !== original.image || !!currency);
   const navigation = useNavigation();
   const submission = useSubmission(uid, () => navigation.isFocused());
 
   async function submit() {
-    if (!submission.begin()) return;
+    if (!submission.active() || !exit.begin() || !submission.begin()) return;
     let saved = false;
     setBusy(true);
     setError("");
@@ -78,13 +81,14 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
       if (!submission.active()) return;
       if (result.success) {
         if (!wallet) await storage.setItem(pendingKey, "").catch(() => {});
-        if (submission.active()) router.back();
+        if (submission.active()) { exit.saved(); navigation.goBack(); }
       }
       else setError(result.msg || "Could not update this wallet.");
     } catch {
       if (submission.active()) setError("Wallet unavailable. Please try again.");
     } finally {
       if (!saved) {
+        exit.retry();
         submission.retry();
         if (submission.active()) setBusy(false);
       }

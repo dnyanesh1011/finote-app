@@ -50,3 +50,8 @@ export function layoutFor(width: number, fontScale: number) {
     stacked: width < 360 || fontScale > 1.25,
   };
 }
+
+export const navigationMotion = {
+  forward: motion.standard, close: motion.standard, cancel: motion.quick,
+  auth: "fade", tab: "none", nativeModal: motion.modal,
+} as const;

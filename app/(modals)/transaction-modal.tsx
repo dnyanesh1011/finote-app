@@ -1,3 +1,4 @@
+import { useDraftExit } from "@/hooks/use-draft-exit"
 import { useSubmission } from "@/hooks/use-submission"
 import { usePreferences, useVisibility } from "@/context/preferences"
 import BackButton from "@/components/back-button"
@@ -28,7 +29,7 @@ import {
   utcMidnightFromPickerDate,
 } from "@/utils/reporting-date"
 import DateTimePicker from "@react-native-community/datetimepicker"
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
+import { useLocalSearchParams, useNavigation } from "expo-router"
 import * as Icons from "phosphor-react-native"
 import React, { useEffect, useState } from "react"
 import {
@@ -64,7 +65,14 @@ const TransactionModal = () => {
   const [submissionId] = useState(createTransactionId)
   const navigation = useNavigation()
   const submission = useSubmission(user?.uid, () => navigation.isFocused())
-  const router = useRouter()
+  const [originalDate] = useState(() => oldTransaction.id
+    ? utcCalendarDateForPicker(new Date(oldTransaction.date)) : transaction.date)
+  const exit = useDraftExit(draft !== String(oldTransaction.amount ?? "") ||
+    transaction.type !== (oldTransaction.type === "income" ? "income" : "expense") ||
+    transaction.walletId !== (oldTransaction.walletId ?? "") ||
+    transaction.description !== (oldTransaction.description ?? "") ||
+    transaction.category !== (oldTransaction.category ?? "") ||
+    (transaction.date as Date).toDateString() !== (originalDate as Date).toDateString())
 
   const { data: wallets, loading: walletLoading, error: walletError } = useWallets()
 
@@ -143,7 +151,7 @@ const TransactionModal = () => {
       transactionData.id = oldTransaction.id
       transactionData.revision = revision
     }
-    if (!submission.begin()) return
+    if (!submission.active() || !exit.begin() || !submission.begin()) return
     let saved = false
     setLoading(true)
     try {
@@ -154,7 +162,8 @@ const TransactionModal = () => {
       saved = result.success
       if (!submission.active()) return
       if (saved) {
-        router.back()
+        exit.saved()
+        navigation.goBack()
         Alert.alert(
           "Transaction",
           oldTransaction?.id
@@ -166,6 +175,7 @@ const TransactionModal = () => {
       }
     } finally {
       if (!saved) {
+        exit.retry()
         submission.retry()
         if (submission.active()) setLoading(false)
       }
@@ -174,7 +184,7 @@ const TransactionModal = () => {
 
   const OnDelete = async () => {
     if (!oldTransaction?.id) return
-    if (!submission.begin()) return
+    if (!submission.active() || !exit.begin() || !submission.begin()) return
     let saved = false
     setLoading(true)
     try {
@@ -182,13 +192,15 @@ const TransactionModal = () => {
       saved = result.success
       if (!submission.active()) return
       if (saved) {
-        router.back()
+        exit.saved()
+        navigation.goBack()
         Alert.alert("Transaction", "Transaction deleted successfully")
       } else {
         Alert.alert("Transaction", result.msg || "Could not delete transaction.")
       }
     } finally {
       if (!saved) {
+        exit.retry()
         submission.retry()
         if (submission.active()) setLoading(false)
       }
@@ -379,6 +391,7 @@ const TransactionModal = () => {
               Amount
             </Typo>
             <TextInputComponent
+              editable={!loading}
               keyboardType="decimal-pad"
               value={draft}
               onChangeText={setDraft}
@@ -398,6 +411,7 @@ const TransactionModal = () => {
               </Typo>
             </View>
             <TextInputComponent
+              editable={!loading}
               value={transaction.description}
               maxLength={500}
               multiline

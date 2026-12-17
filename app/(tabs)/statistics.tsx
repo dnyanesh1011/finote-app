@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useIsFocused } from "@react-navigation/native";
+import { useNavigationState } from "@react-navigation/native";
 import { Statistics } from "@/components/statistics";
 import { useAuth } from "@/context/auth-context";
 import { useWallets } from "@/context/wallet-feed";
@@ -9,7 +9,8 @@ import { openActivity } from "@/utils/open-activity";
 
 export default function StatisticsRoute() {
   const uid = useAuth().user?.uid;
-  const focused = useIsFocused();
+  // Keep the selected tab live while its transaction editor covers it.
+  const focused = useNavigationState(state => state.routes[state.index]?.name === "statistics");
   return uid ? <Owner key={uid} uid={focused ? uid : ""} /> : null;
 }
 

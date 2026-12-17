@@ -1,9 +1,11 @@
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { NavigationLayer, RevealProvider } from "@/components/navigation-layer";
 import { localTools } from "@/config/runtime";
 import { useMotionPolicy } from "@/components/ui/motion";
-import { motion } from "@/components/ui/tokens";
 import React from "react";
 import { Stack } from "expo-router";
-import { View } from "react-native";
+import { navigationMotion } from "@/components/ui/tokens";
+import { Platform, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthProvider, useAuth } from "@/context/auth-context";
@@ -20,11 +22,11 @@ const storage = lab?.storage ?? AsyncStorage;
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
-  return <PreferencesProvider storage={storage}>
+  return <GestureHandlerRootView style={{ flex: 1 }}><PreferencesProvider storage={storage}>
     <PreferenceRoot>
       <AuthProvider><Shell><Routes /></Shell></AuthProvider>
     </PreferenceRoot>
-  </PreferencesProvider>;
+  </PreferencesProvider></GestureHandlerRootView>;
 }
 
 function Routes() {
@@ -34,18 +36,20 @@ function Routes() {
   return <AccountVisibility uid={uid} storage={storage}>
     <WalletProvider>
       <View style={{ flex: 1, backgroundColor: c.canvas }} onLayout={() => SplashScreen.hide()}>
-        <Stack screenOptions={{ headerShown: false,
-          animation: reduced ? "none" : "default", animationDuration: motion.modal, contentStyle: { backgroundColor: c.canvas } }}>
-          <Stack.Screen name="(modals)/update-profile-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/change-password-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/setting-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/search-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/transaction-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/wallet-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/profile-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/exchange-rate-modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/tools" options={{ presentation: "modal" }} />
-        </Stack>
+        <RevealProvider>
+          <Stack key={uid ?? "guest"} screenLayout={({ children }) => <NavigationLayer>{children}</NavigationLayer>}
+            screenOptions={({ route }) => {
+              const modal = route.name.startsWith("(modals)/");
+              const custom = modal && Platform.OS === "android";
+              return {
+                headerShown: false,
+                presentation: custom ? "transparentModal" : modal ? "modal" : "card",
+                animation: reduced || custom ? "none" : modal ? "default" : navigationMotion.auth,
+                animationDuration: navigationMotion.nativeModal,
+                contentStyle: { backgroundColor: custom ? "transparent" : c.canvas },
+              };
+            }} />
+        </RevealProvider>
       </View>
     </WalletProvider>
   </AccountVisibility>;

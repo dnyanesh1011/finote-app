@@ -1,10 +1,18 @@
 # Finote handover · 2026-12-17
 
+## Phase 2F.1 | Physical acceptance complete
+
+Based on 44a2b9a. [OnePlus acceptance and verification](phase-2f1-gesture-navigation.md). Developer-reported 16/16 passed, zero failed or unobserved, no additional defects. Good subjective smoothness and Natural activation. Follow the [motion design system](motion-design-system.md). Preserve the accepted implementation. Await explicit Phase 2F.2 approval for feedback work. Production NO-GO. All [release gates](production-roadmap.md) remain mandatory.
+
+Final local checks passed. Vitest 176/176 in 26 files (166 baseline plus 10 navigation tests), including 56 financial operations, 13 migration planner and 10 reconciliation tests. All seven unified lab scenarios passed. TypeScript and strict ESLint clean. Dependencies compatible. Doctor 18/18. Android development and production Hermes exports passed with 37/37 and 0/37 lab markers respectively and all five positive controls in both. Git whitespace checks passed. No changes to services, rules or dependencies.
+
+## Previous milestones
+
 **Phase 2E functional implementation and acceptance complete. Android pilot NO-GO.** The Phase 2E checkpoint is d7dbea9.
 
 ## Phase 2F.0 and 2F.0-R | Local acceptance complete
 
-The developer approved H2 and H4 containment and the local checkpoint. Seven findings resolved, two contained and zero open locally. Independent external financial and security review remains mandatory. Production NO-GO. Phase 2F.1 requires separate authorization.
+The developer approved H2 and H4 containment and the local checkpoint. Seven findings resolved, two contained and zero open locally. Independent external financial and security review remains mandatory. Production NO-GO. Phase 2F.1 was subsequently authorized.
 
 Closure verification passed on isolated loopback emulators with identical rules. Vitest passed 166/166 across 24 files, including 56 financial operations, 13 migration planner and 10 reconciliation tests. All seven unified lab scenarios passed. TypeScript and strict ESLint passed without diagnostics. Expo dependencies compatible and Doctor 18/18. Android development and production Hermes exports passed. Lab markers appeared in development (37/37) and were absent in production (0/37). Recovery labels present in both. Git whitespace checks passed.
 
@@ -12,7 +20,7 @@ Closure verification passed on isolated loopback emulators with identical rules.
 
 ## Phase 2F.0 | Prior physical acceptance and original findings
 
-Based on d7dbea9. Local decimal writes and explicit historical confirmation for the synthetic lab are implemented. Passed 150/150 tests in 24 files, Auth and Firestore lab checks, typecheck, strict ESLint, Expo compatibility, Doctor 18/18 and both Android exports. Production marker scan 0/35. OnePlus 15R user acceptance in Expo Go over the unified LAN lab passed 16/16 (decimal lifecycle 7/7, historical confirmation 7/7, isolation 2/2). A2 was an accidental 0.96 entry. The 0.29 expense reduced INR 20,001.25 to INR 20,000.96 and deletion restored INR 20,001.25. Precision and overdraft denials preserved that balance. The [adversarial review](phase-2f0-financial-review.md) found four high, four medium and one low severity issue. The 46 existing financial tests passed. Eight additional synthetic emulator observations and offline checks are separate from the baseline. See the subsequent 2F.0-R disposition above. External sign-off, production compatibility validation and historical evidence remain mandatory. Phase 2F.1 remains unauthorized. See [financial remediation](financial-remediation.md) for implementation and verification. No deployment or real reconciliation.
+Based on d7dbea9. Local decimal writes and explicit historical confirmation for the synthetic lab are implemented. Passed 150/150 tests in 24 files, Auth and Firestore lab checks, typecheck, strict ESLint, Expo compatibility, Doctor 18/18 and both Android exports. Production marker scan 0/35. OnePlus 15R user acceptance in Expo Go over the unified LAN lab passed 16/16 (decimal lifecycle 7/7, historical confirmation 7/7, isolation 2/2). A2 was an accidental 0.96 entry. The 0.29 expense reduced INR 20,001.25 to INR 20,000.96 and deletion restored INR 20,001.25. Precision and overdraft denials preserved that balance. The [adversarial review](phase-2f0-financial-review.md) found four high, four medium and one low severity issue. The 46 existing financial tests passed. Eight additional synthetic emulator observations and offline checks are separate from the baseline. See the subsequent 2F.0-R disposition above. External sign-off, production compatibility validation and historical evidence remain mandatory. Phase 2F.1 was subsequently authorized. See [financial remediation](financial-remediation.md) for implementation and verification. No deployment or real reconciliation.
 
 ## Phase 2E acceptance consolidation
 

@@ -1,15 +1,15 @@
 # Phase 2F | Approved requirements and feasibility
 
-Phase 2F.0 financial remediation was separately authorized for local implementation. See [remediation](financial-remediation.md). Wait for approval before 2F.1 or later implementation, commits or deployment. See [acceptance](phase-2e-acceptance.md) and [status](development-status.md).
+Phase 2F.0 financial remediation was separately authorized for local implementation. See [remediation](financial-remediation.md). 2F.1 physical acceptance passed 16/16 and the local checkpoint is authorized. Later phases, commits and deployment require separate approval. See [acceptance](phase-2e-acceptance.md) and [status](development-status.md).
 
 ## Current gate
 
-[Phase 2F.0-R](phase-2f0-remediation.md) addresses the nine financial findings. The developer approved H2 and H4 containment and the local checkpoint. Seven findings resolved, two contained and zero open locally. Independent external financial and security review remains mandatory. Production NO-GO. Phase 2F.1 requires separate authorization. Keep wallet deletion disabled. Inventory pre-contract origins, verify opening evidence and independently review rules before any production decision. Phase 2F.1 remains unauthorized.
+[Phase 2F.0-R](phase-2f0-remediation.md) addresses the nine financial findings. The developer approved H2 and H4 containment and the local checkpoint. Seven findings resolved, two contained and zero open locally. Independent external financial and security review remains mandatory. Production NO-GO.  Keep wallet deletion disabled. Inventory pre-contract origins, verify opening evidence and independently review rules before any production decision. See the [motion standard and sprint assignments](motion-design-system.md).
 
 ## Priority and dependencies
 
 1. Treat the financial denial investigation in 2F.5 as the first release blocker. Use the unified lab and the [integer and decimal evidence](development-status.md#financial-investigation) before changing any mutation behavior. Obtain a separate review for any new rule or financial contract.
-2. Prototype 2F.1 with synthetic navigation and verify Android Back, cancellation, form safety and accessibility before rollout.
+2. Preserve the accepted 2F.1 gestures. Retain 28-92 dp activation. Verify device performance and TalkBack in 2F.5.
 3. Apply 2F.2 to dialogs and forms. Review 2F.4 with the account lifecycle before shipping sensitive actions.
 4. Build 2F.3 on validated data. Repeat 2F.5 across the final UI and require device evidence before any pilot decision.
 
@@ -17,7 +17,7 @@ Phase 2F.0 financial remediation was separately authorized for local implementat
 
 The installed Expo Router stack uses React Navigation native-stack. Its installed src/types.tsx and react-native-screens/src/types.tsx mark gestureEnabled and gestureDirection as iOS-only. The existing Android navigator does not expose the requested interactive horizontal pop through those options. A translated foreground view alone cannot guarantee a live previous screen or predictive Back integration.
 
-Prototype a Telegram-inspired left-edge swipe toward the right using the installed Gesture Handler and Reanimated only where safe. Start with 20-24 dp activation, about 30-35% width or a deliberate horizontal velocity, and 200-280 ms settling. These are design targets. Follow the finger and reveal the previous screen when supported. Restore smoothly on cancellation. Respect motion and haptic preferences. Use one completion signal and permit only one pop on the focused route with real history.
+[Implementation and acceptance](phase-2f1-gesture-navigation.md) records the retained native stack with transparent Android layers and live reveal. Developer-rated Good smoothness and Natural activation. Target Excellent through 2F.3 refinement. Keep the accepted thresholds until evidence warrants a change.
 
 Keep native Android and predictive Back where available. Do not install a competing system-edge handler. Test gesture and button navigation on Android, nested screens, keyboard, charts, horizontal scrolling, text selection, interrupted transitions and vertical lists. Guard dirty forms and pending submissions on every exit. Retain a labeled 48 dp fallback even if the oversized arrow container is simplified. If Expo Go cannot arbitrate the gesture or show the prior route reliably, retain native Back and a compact accessible Back control. A change of navigator or native build requires a separate decision.
 

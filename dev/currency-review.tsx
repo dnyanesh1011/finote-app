@@ -1,3 +1,4 @@
+import { useDraftExit } from "@/hooks/use-draft-exit";
 import React, { useRef, useState } from "react";
 import { View } from "react-native";
 import { Picker } from "@/components/ledger";
@@ -22,6 +23,7 @@ export function CurrencyReview({ wallet }: { wallet: Wallet }) {
   const [error, fail] = useState("");
   const [done, finish] = useState("");
   const lock = useRef(false);
+  const exit = useDraftExit(!done && !!proposal && choices.some(Boolean));
   const owner = auth.currentUser;
   if (!owner || owner.uid !== wallet.uid || !owner.email?.startsWith("historical-") ||
       wallet.id !== owner.uid + "-0") return null;
@@ -37,7 +39,7 @@ export function CurrencyReview({ wallet }: { wallet: Wallet }) {
     fail("");
   }
   async function request(user: NonNullable<typeof owner>, action: "review" | "confirm") {
-    if (lock.current || user !== auth.currentUser) return;
+    if (lock.current || user !== auth.currentUser || !exit.begin()) return;
     lock.current = true;
     wait(true);
     fail("");
@@ -60,7 +62,7 @@ export function CurrencyReview({ wallet }: { wallet: Wallet }) {
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (auth.currentUser !== user) return;
-      if (data.confirmed) finish(data.confirmed);
+      if (data.confirmed) { exit.saved(); finish(data.confirmed); }
       else if (data.plan?.walletId === wallet.id && data.review) show(data);
       else throw new Error();
     } catch {
@@ -68,6 +70,7 @@ export function CurrencyReview({ wallet }: { wallet: Wallet }) {
       fail("Unable to verify confirmation. Reconnect and reopen the wallet. Changed records require a fresh reconciliation.");
     } finally {
       clearTimeout(timer);
+      exit.retry();
       lock.current = false;
       wait(false);
     }
