@@ -73,3 +73,13 @@ Removed unused and duplicate imports and an unreachable upload return. The auth 
 2. Move the greeting, search and balance summary into a single FlashList header. Keep UID filtering, current limit, ordering, existing aggregate logic and edit/create destinations. Preserve the add action above safe insets.
 3. Map confirmed monetary records to the new components. Show separate labels for unavailable, unconfirmed and mixed currencies. Keep dates in UTC. Handle loading, failure, retry and genuine emptiness distinctly.
 4. Validate both palettes, TalkBack, 200% text, rotation, offline retry, account changes and modal return. Compare frame timing and listener counts against the reference. Run the full suite before expanding beyond Home.
+
+## Phase 2F.3 accepted motion
+
+[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO. Only the synthetic lab mounts Comparison above the shared providers. RefinedMotion defaults to true and holds no account data. Change the profile from More > Feedback examples between trials. Use the real routes and charts for comparison. Feedback decisions execute on explicit input. Retirement only clears the claimed surface. Keep the toast host stable and scope its timers to identity and owner. Keep focus decoration separate from SVG data coordinates. Use amountText for unsigned zero and balanceType for responsive financial cards. Native text can wrap and the full accessible value follows privacy masking.
+
+### Lab benchmark boundary
+
+Benchmark lives above route and modal content under Comparison. The sampler and JS timer are session-scoped. Results are ephemeral numeric summaries. Standard exports exclude the entire diagnostics graph. The isolated Metro transformer is only for the explicit minified start command. Recheck the emulator, rate and upload boundaries if changing any local guard.
+
+The nested Android gesture detector uses initial native hit testing in the measured panel from max(28 dp, safe left inset) through 50% width. Native input handlers block the parent pan on text fields. The tab roots and chart controls remain outside that detector. G1-G8 confirmed arbitration and quality on device.

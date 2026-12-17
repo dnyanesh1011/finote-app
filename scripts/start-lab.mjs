@@ -16,6 +16,8 @@ Object.assign(env, {
   EXPO_NO_DOTENV: "1", EXPO_NO_TELEMETRY: "1", NODE_OPTIONS: "--max-old-space-size=4096",
   XDG_CONFIG_HOME: join(tmpdir(), "finote-demo-config"), FINOTE_LAN_IP: network.address,
 });
+delete env.FINOTE_BENCHMARK;
+if (!check && process.argv.includes("--benchmark")) env.FINOTE_BENCHMARK = "metro";
 const cli = join(dirname(require.resolve("firebase-tools")), "bin/firebase.js");
 const child = spawn(process.execPath, [cli, "emulators:exec", "--only", "auth,firestore",
   "--project", "demo-finote-lab", "node scripts/serve-lab.mjs" + (check ? " --check" : "")],

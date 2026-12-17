@@ -1,3 +1,4 @@
+import { InputGesture } from "./input-gesture";
 import { colors, radius, spacingX } from "@/constants/theme"
 import { InputProps } from "@/types"
 import { verticalScale } from "@/utils/styling"
@@ -10,7 +11,7 @@ const TextInputComponent = (props: InputProps) => {
       style={[styles.container, props.containerStyle && props.containerStyle]}
     >
       {props.icon && props.icon}
-      <TextInput
+      <InputGesture><TextInput
         style={[styles.input, props.inputStyle && props.inputStyle]}
         placeholder={props.placeholder}
         placeholderTextColor={colors.neutral400}
@@ -18,7 +19,7 @@ const TextInputComponent = (props: InputProps) => {
         ref={props.inputRef && props.inputRef}
         onChangeText={props.onChangeText}
         {...props}
-      />
+      /></InputGesture>
     </View>
   )
 }

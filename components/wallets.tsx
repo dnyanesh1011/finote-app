@@ -12,7 +12,7 @@ import { amountText } from "./ui/amount";
 import { Button, IconButton } from "./ui/controls";
 import { FinancialCard, Money } from "./ui/finance";
 import { EmptyState, ErrorState, Screen } from "./ui/surfaces";
-import { Label, ThemeProvider, useColors } from "./ui/theme";
+import { Label, ThemeProvider, useColors, useLayout } from "./ui/theme";
 import { Scheme, space, radius } from "./ui/tokens";
 import { inset, Ledger, Pending, section, Tile, Title } from "./ledger";
 
@@ -59,40 +59,42 @@ function Content({ review, wallets, history, selected, select, form, edit, schem
   Props & { scheme: Scheme; change: (mode: Scheme) => void }) {
   const { hidden, setHidden: hide } = useVisibility();
   const c = useColors();
+  const { stacked } = useLayout();
+  const quarantined = selected && !walletCurrency(selected);
   const summary = useMemo(() => walletSummary(selected ? [selected] : wallets.data), [selected, wallets.data]);
   const items = useMemo(() => selected ? historyFor(history.data, selected) : [], [history.data, selected]);
   const render = useCallback(({ item }: { item: Wallet }) =>
     <Card wallet={item} hidden={hidden} select={select} />, [hidden, select]);
   const Visibility = hidden ? Eye : EyeSlash;
   const ready = !wallets.loading && !wallets.error;
-  const header = <View style={section}>
+  const header = <View style={[section, quarantined && { gap: space.md }]}>
     <Title title={selected?.name ?? "Wallets"} scheme={scheme} change={change} />
     {selected && <Button secondary label="All wallets" onPress={() => select("")} />}
     <Pending label="wallets" feed={wallets} />
     {ready && <>
       {!summary && <ErrorState message="Totals are unavailable." retry={wallets.retry} />}
-      {!!summary?.excluded && <Label tone="muted">Unconfirmed wallets are excluded from totals.</Label>}
-      {selected && !walletCurrency(selected) && <Label tone="muted">
-        Balance unavailable. {reviewHelp.blocked}
-      </Label>}
-      {selected && hidden && !walletCurrency(selected) &&
-        <Button secondary label="Show balances to review history" onPress={() => hide(false)} />}
-      {selected && !hidden && review}
+      {!!summary?.excluded && !selected && <Label tone="muted">Unconfirmed wallets are excluded from totals.</Label>}
+      {quarantined ? <View style={{ backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md }}>
+        <Label variant="caption" tone="accent">Currency unconfirmed</Label>
+        <Label variant="section" accessibilityRole="header">Balance unavailable</Label>
+        <Label tone="muted">{reviewHelp.blocked}</Label>
+        {hidden ? <Button secondary label="Show balances to review history" onPress={() => hide(false)} /> : review}
+      </View> : selected && !hidden && review}
       {summary?.totals.map(({ currency, balance, income, expense }, index) =>
         <FinancialCard key={currency} title={selected ? "Wallet balance" : "Confirmed total"}
           minor={balance} currency={currency} hidden={hidden}
           action={!index && <IconButton label={hidden ? "Show balances" : "Hide balances"}
             icon={<Visibility size={22} color={c.accent} />} onPress={() => hide(!hidden)} />}>
           <Label variant="caption" tone="muted">{currency} · All time</Label>
-          {!hidden && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
+          {!hidden && <View style={{ flexDirection: stacked ? "column" : "row", flexWrap: "wrap", gap: space.md }}>
             <View style={{ flexGrow: 1, flexShrink: 1 }}><Label variant="caption">Income</Label>
               <Money direction="income" currency={currency} minor={income} /></View>
             <View style={{ flexGrow: 1, flexShrink: 1 }}><Label variant="caption">Expenses</Label>
               <Money direction="expense" currency={currency} minor={expense} /></View>
           </View>}
         </FinancialCard>)}
-      <Button label={selected ? "Edit wallet" : "New wallet"} onPress={() => form(scheme, selected?.id)} />
-      {!!wallets.data.length && <Label accessibilityRole="header" variant="heading">
+      <Button secondary={!!quarantined} label={selected ? "Edit wallet" : "New wallet"} onPress={() => form(scheme, selected?.id)} />
+      {!!wallets.data.length && <Label accessibilityRole="header" variant="section">
         {selected ? "History · UTC" : "My wallets"}</Label>}
       {selected && <Pending label="wallet history" feed={history} />}
     </>}

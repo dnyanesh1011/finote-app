@@ -1,5 +1,11 @@
 // Values in logical pixels and seconds. A flick must clear two activation distances.
-export const swipe = { inset: 28, strip: 64, activate: 16, vertical: 10, projection: 0.14, parallax: 0.08 };
+export const swipe = { inset: 28, activate: 16, vertical: 10, projection: 0.14, parallax: 0.08 };
+
+// Native hit testing uses local panel coordinates, once at pointer down.
+export function swipeBounds(width: number, leftInset = 0) {
+  const start = Math.max(swipe.inset, leftInset);
+  return { left: -start, width: Math.max(0, width / 2 - start) };
+}
 
 export function completeSwipe(x: number, velocity: number, width: number) {
   "worklet";

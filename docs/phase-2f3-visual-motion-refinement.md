@@ -1,0 +1,68 @@
+# Phase 2F.3 | Visual and motion refinement
+
+## A. Audit before changing motion
+
+Clean main ee2f473, Expo 54.0.38, Reanimated 4.1.5, Gesture Handler 2.28.0. Local baseline 194 tests in 29 files. Developer OnePlus 15R, Expo Go LAN, 2F.1 functional 16/16 and 2F.2 functional 18/18. Overall, dialog and toast smoothness Average. Navigation and sheets Good. Excellent is the target. Only the written brief was attached. The named recording was unavailable. Telegram is the qualitative reference.
+
+| Trigger and owner | Baseline execution and endpoints | Lifetime, interruption and cost | Accessibility and evidence |
+| --- | --- | --- | --- |
+| Android route push, panel right pan, Back | UI x from width to 0 and reverse, cubic out 210 ms scaled by remaining travel. Shared reveal up to 8%. Direct drag, timing restore 130 ms | Transparent native stack retains previous route. Entry and restore interruptible. Release velocity chooses direction then is discarded. Cancel may restore twice through finalize. Shared object allocation per drag | UID, dirty and pending locks, Back, 28-92 dp, reduced bypass. Navigation and submission harnesses |
+| Decision request, explicit buttons, Back or backdrop | Native modal onShow starts UI opacity, vertical 12 to 0 dp and veil together, cubic out 210 ms. Exit 150 ms | Mount per decision. Guard locks immediately but explicit callback waits for animation completion. Rapid close reverses progress. No scale. Native presentation and measurement cost unknown | Title focus, scroll, cancel, reduced bypass. Feedback host and wallet tests |
+| Notice acknowledgement or replacement | Reanimated fade in 190 ms and out 150 ms, builder defaults, JS expiry after 3400 ms | Entire keyed toast remounts for distinct messages. No coordinated displacement. No retained queue. Potential overlap on replacement | Touch transparent, accessible announcement. Host and policy tests |
+| Selector open, handle pan | UI normalized offset 1 to 0, cubic out 290 ms, veil follows. Direct translation. Clamped spring 30 damping, 260 stiffness, mass 1 on recovery | Height + 48 estimate, adjusted on layout. Positive release speed only caps timed exit. Recovery can be grabbed. Scroll separate. Per-open native modal | Close and Android Back, keyboard dismissal, picker refocus, reduced motion. Host and account tests |
+| Buttons and wallet tiles | JS press edges start UI spring 1 to 0.97 and back, damping 20 stiffness 340 mass 0.7. Press opacity immediate | Reverses in place. Rows and segments use pressed colors. No list staggering in active FlashLists | Haptic preference, reduced scale bypass, busy and disabled semantics. Dashboard motion, lifecycle and account tests |
+| Tab focus and appearance | Native tabs switch directly, keyed icon fades in 170 ms with shared bezier. Theme changes via React tokens immediately | Focus key remounts icon. No pan on roots. Keep theme swap immediate to avoid contrast drift | Tab labels, haptics and reduced branch. Tabs tests |
+| Statistics period, point or donut selection | Dataset key remounts panels, 210 ms UI FadeInDown default easing, selected label also keyed. SVG geometry and selection snap. JS computes points on data change | No interpolation, charts update by press and step controls. React selection rerenders plots. No per-frame queries | Mask gate, live values, reduced reveal bypass, year and chart tests |
+| Loading, empty state and lists | Static skeleton and empty card. Shared Reveal enters on mount. Dashboard and ledger virtualized, no active delayed row arrivals | Header remeasurement possible. Legacy staggered list files have no active route imports | Busy semantics, retry, readable hints. Ledger and dashboard renderer suites |
+
+### Visual inspection of source
+
+Home has no fixed balance height or explicit clipping. Safe-area width, fixed 24 dp card padding, 36/46 display Inter and shrinking text leave limited room for long localized balances at high font scale. Wrapping and font metrics are risks. Exact device clipping cause unconfirmed. Expense direction unconditionally prefixes a minus even for zero. Wallet detail repeats exclusion guidance in separate spaced blocks. Statistics has exact accessible summaries and static geometry. More, Settings and utilities share page, picker, segment and tile controls. Wallet editor uses themed fields. Transaction editor mixes legacy dark fields and themed selectors. Preserve workflow structure. Account redesign is out of scope.
+
+JS contention, layout passes, costly compositing, native modal overhead, memory growth, refresh limits and dropped frames remain hypotheses. The source findings alone cannot explain the subjective ratings.
+
+## Milestone log
+
+A complete. The following entries track implementation and verification. Production NO-GO.
+
+- B. Shared profile, progress curves and distance/velocity settling added. More > Feedback examples switches motion in this lab session only. Production has no selector or persisted flag. Reduced motion takes precedence over either profile.
+
+- C. One progress value drives veil, 6 dp lift and 0.965 to 1 scale/opacity. Entry has a lower initial slope than cubic out. Exit accelerates from the current position. Explicit choices claim their identity and run immediately in both modes. Animation completion only retires the dialog. Backdrop, escape and Back cancel. Native focus return and heading focus remain subject to TalkBack review.
+
+- D. Stable pointer-transparent toast container across distinct messages, 9 dp coordinated translation/opacity, short replacement dip instead of overlapping remounts. Timer identity, cleanup and immediate owner teardown retained. 190 ms entry, 3400 ms notice timer and 150 ms exit.
+
+- E. Handle retains its 8/12 dp arbitration and independent scroll. Interrupted pulls include current travel. Positive release speed now sets the initial derivative of a monotone curve with zero terminal speed. The original duration cap discarded velocity below the cap. Kept the existing damped recovery spring without evidence to change its constants.
+
+- F. Navigation retains the 28-92 dp band, direction and velocity intent checks, native stack and 8% reveal. Successful clean swipes carry release speed through the existing exit gate. Dirty confirmations discard old velocity. Recovery duration scales with remaining distance. Finalize no longer restarts recovery after onEnd or failed activation. No new history store.
+
+- G. Inter section hierarchy, responsive financial type, native wrapping without ellipsis, narrower stacked padding and stacked totals. Historical review has one distinct unavailable panel with secondary editing. All signed zero at the amountText boundary now renders unsigned. No edits to arithmetic. Initial focused feedback/navigation/press run passed 30 tests. Verify on device whether the reported clipping is resolved.
+
+- H. Fade new report panels in place, glide a non-data focus band on the bar and trend views and reveal the selected donut summary. Exact marks change atomically. Existing dataset keys separate period, currency, wallet and year. No animated path interpolation or synthetic intermediate balances. Savings calculations and hit targets preserved.
+
+- I. Separate near-critical press and release springs, same 0.97 endpoint. Stable tab icons with short selection markers, segment indicators and preference-aware row feedback. Skeleton and empty surfaces fade once per mount. Shared tiles carry the button improvement to wallets. Native switches remain native. More > Feedback examples includes replacement, exact amount and loading probes.
+
+## J. Integrated verification | 2026-12-17
+
+- With CI and EXPO_NO_DOTENV enabled, ran pnpm exec vitest run under isolated demo-finote Firestore emulators:exec using .expo/integrity/firebase.json. All 208/208 across 31 files passed. Preserved 194 including financial operations 56, migration planning 13, reconciliation 10, navigation 10 and feedback 18. New motion-presentation 9 and motion-comparison 5 cover timing, gesture policy, cancellation, decisions, amount precision, sizing, replacement, owner teardown and chart focus. Existing report window tests retained.
+- Isolated demo-finote-lab Auth and Firestore serve-lab.mjs --check passed all seven scenarios, including review, replay and owner checks. No production records. Keep financial operations, projection checks, currency evidence, wallet deletion restrictions, submission locks and UID teardown unchanged. Acknowledgement remains the success boundary. Reduced motion preserves direct controls.
+- pnpm.cmd typecheck and pnpm.cmd exec eslint . --max-warnings 0 passed. Expo install --check compatible and Expo Doctor 18/18. Android expo export --dev --no-bytecode and production Hermes passed into ignored .expo/feedback-dev and .expo/feedback-prod. Original lab marker scan and node scripts/check-feedback-export.mjs found 37/37 lab, 6/6 feedback and 7/7 comparison markers in development, zero of each in production. Positive controls present. Metro warned about stale browser mapping data. No dependency upgrades.
+- Git diff --check, cached whitespace checks and separate no-index whitespace checks on all four new files passed. 27 tracked files changed, none staged. Financial services, rules, indexes, money utilities and dependency manifests unchanged.
+- Five distinct notices mounted five animated shells with original motion and one with refined motion in the mocked React harness. This measures mounts only. No native timing data. React DevTools Profiler can help isolate JS commits in a separate connected development session. Expo Go's performance monitor where available provides a coarse development signal. Reanimated frame callbacks would sample UI callback intervals with instrumentation overhead and cannot prove presentation times. Keep overlays off for ratings. Reserve native frame pacing, memory and release profiling for 2F.5.
+
+## OnePlus 15R comparison | initial run complete
+
+[Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO.
+
+### Original protocol
+
+Run pnpm.cmd lab on trusted private Wi-Fi, scan in Expo Go over LAN and verify LOCAL LAB before any action. Use only synthetic accounts. Start with Standard. In More > Feedback examples select Use original motion, perform each sequence and then select Use refined motion to repeat. The label shows the active profile. Change while idle. The switch lasts for this session. Both share layout, safety fixes and data. This compares motion profiles, not entire historical builds. Hold theme, text scale, scenario and system settings constant within each pair. Note first versus repeated behavior, then reverse order. Repeat busy interactions with 1,000 transactions.
+
+1. Open a wallet and editor. Compare forward and Back reveal, slow drag, fast flick, reverse, stop short, grab during recovery and interrupt entry. Check root tabs, vertical scroll, dirty cancel and discard, pending locks, visible Back and Android Back.
+2. Open Sample confirmation and Sample destructive dialog repeatedly. Cancel via backdrop and Back. Accept rapidly twice. Expect one decision, no stale veil or double action. Check focus and announcements with TalkBack. Trigger Sample success, Repeat notice three times and rapid Replace motion notice. Navigate during expiry. Expect readable replacement, uninterrupted touches and no leak across accounts.
+3. Focus Sample wallet name and open Sample sheet. Drag the handle slowly, release at different speeds, regrab during rebound, scroll to Sample 30 and select. Check keyboard, dimming, focus return and Back.
+4. Compare quick taps, press and slide off, disabled and busy buttons, wallet tiles, rows, tabs and segments. Toggle Simulate pending response and Simulate interrupted response. Check loading and error fixtures, persistent errors and retry. In the lab confirm one acknowledged save under repeated taps and no premature success or duplicate history.
+5. In Statistics cycle weekly, monthly and yearly reports, switch year and select bars, line points and donut slices. Check focus against exact totals, signs, history and accessible controls. Scroll both long histories to the last item.
+6. Check Home balance digits, baseline, descenders and padding at default and large Android text. Compare Synthetic maximum (INR 7,03,68,74,41,77,663.99 in Indian grouping), unsigned expense zero and a true negative cent. Create a zero wallet in Empty. Check Historical Phone pay and Mixed for clear review guidance, excluded totals and currency separation. Mask and check spoken and visual privacy.
+7. Repeat in both themes, with app and system reduced motion separately and haptics disabled. Verify readable contrast, non-gesture controls, no stranded overlays and correct outcomes without transitions.
+
+Record original and refined ratings separately as Poor / Average / Good / Excellent for overall animation smoothness, navigation, bottom sheets, dialogs, toasts, graphical statistics, micro-interactions and visual consistency. All eight v1 ratings recorded in the remediation report. The final v2 and expanded swipe results supersede this earlier protocol. Production remains NO-GO under the [production roadmap](production-roadmap.md).

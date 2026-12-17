@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { RestoreGestureTiming, enterCurve, exitCurve, refinement, settleTiming } from "@/utils/motion-profile";
+import React, { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { AccessibilityInfo, findNodeHandle, Keyboard, KeyboardAvoidingView, Modal, Platform,
   Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,47 +32,72 @@ export function FeedbackRoot({ children }: React.PropsWithChildren) {
 
 function Host({ store }: { store: Store }) {
   const { toast, dialog } = useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
+  const { refined = true } = useMotionPolicy();
   if (dialog) return <DecisionDialog store={store} dialog={dialog} />;
-  return toast ? <Toast key={toast.kind + toast.message} toast={toast} store={store} /> : null;
+  return toast ? <Toast key={refined ? "notice" : toast.kind + toast.message} toast={toast} store={store} /> : null;
 }
 
 function Toast({ toast, store }: { toast: Notice; store: Store }) {
-  const { reduced } = useMotionPolicy();
+  const { reduced, refined = true } = useMotionPolicy();
   const c = useColors();
   const { top } = useSafeAreaInsets();
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(toast.message);
-    const timer = setTimeout(() => store.expire(toast), timing.hold);
-    return () => clearTimeout(timer);
-  }, [toast, store]);
-  return <Animated.View pointerEvents="none" entering={reduced ? undefined : FadeIn.duration(timing.toast)}
-    exiting={reduced ? undefined : FadeOut.duration(timing.exit)}
-    style={[elevation.floating, { position: "absolute", top: top + 64, alignSelf: "center",
+  const progress = useSharedValue(reduced ? 1 : 0);
+  const steady = React.useContext(RestoreGestureTiming);
+  const previous = useRef<Notice | null>(null);
+  const style = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (progress.value - 1) * refinement.toastLift }],
+  }));
+  useLayoutEffect(() => {
+    if (previous.current !== toast) AccessibilityInfo.announceForAccessibility(toast.message);
+    const replacement = previous.current !== null && previous.current !== toast;
+    previous.current = toast;
+    if (refined && !reduced) {
+      if (replacement && !steady && progress.value > refinement.replacementFloor) {
+        progress.value = withTiming(refinement.replacementFloor, { duration: timing.exit / 3 }, finished => {
+          if (finished) progress.value = withTiming(1, { duration: timing.exit, easing: enterCurve });
+        });
+      } else progress.value = withTiming(1, { duration: timing.toast, easing: enterCurve });
+    } else progress.value = 1;
+    const expire = () => store.expire(toast);
+    const timer = setTimeout(() => {
+      if (!refined || reduced) return expire();
+      progress.value = withTiming(0, { duration: timing.exit, easing: exitCurve }, done => {
+        if (done) runOnJS(expire)();
+      });
+    }, timing.hold);
+    return () => { clearTimeout(timer); cancelAnimation(progress); };
+  }, [toast, store, progress, refined, reduced, steady]);
+  return <Animated.View pointerEvents="none" entering={reduced || refined ? undefined : FadeIn.duration(timing.toast)}
+    exiting={reduced || refined ? undefined : FadeOut.duration(timing.exit)}
+    style={[refined && style, elevation.floating, { position: "absolute", top: top + 64, alignSelf: "center",
       maxWidth: "90%", backgroundColor: c.raised, borderRadius: radius.lg, paddingVertical: space.md,
       paddingHorizontal: space.lg, borderWidth: 1, borderColor: c.outline }]}>
     <Label variant="label" tone={toast.kind === "success" ? "income" : "ink"}>{toast.message}</Label>
   </Animated.View>;
 }
 
-function DecisionDialog({ store, dialog }: { store: Store; dialog: Decision }) {
+const DecisionDialog = React.memo(function DecisionDialog({ store, dialog }: { store: Store; dialog: Decision }) {
   return <Surface title={dialog.title} cancel={dialog.cancel}
-    onClose={() => store.settle(dialog, "cancel")} onAccept={() => store.settle(dialog, "accept")}
+    onClose={() => store.retire(dialog)} onDecision={accept => store.decide(dialog, accept)}
     action={dialog.action} destructive={dialog.destructive}>
     <Label>{dialog.message}</Label>
   </Surface>;
-}
+});
 
 function InteractiveSheet({ title, children, onClose }: Overlay) {
   return <Surface sheet title={title} cancel="Close" onClose={onClose}>{children}</Surface>;
 }
 
 type SurfaceProps = React.PropsWithChildren<{ sheet?: boolean; title: string; cancel: string;
-  onClose: () => void; action?: string; destructive?: boolean; onAccept?: () => void }>;
+  onClose: () => void; action?: string; destructive?: boolean; onDecision?: (accept: boolean) => void }>;
 
-function Surface({ sheet, title, cancel, onClose, action, destructive, onAccept, children }: SurfaceProps) {
-  const { reduced } = useMotionPolicy();
+function Surface({ sheet, title, cancel, onClose, action, destructive, onDecision, children }: SurfaceProps) {
+  const { reduced, refined = true } = useMotionPolicy();
   const c = useColors();
   const { height } = useWindowDimensions();
+  const restore = React.useContext(RestoreGestureTiming);
+  const tuned = refined && !(sheet && restore);
   const measured = useSharedValue(height);
   const offset = useSharedValue(reduced ? 0 : 1);
   const origin = useSharedValue(0);
@@ -87,23 +113,26 @@ function Surface({ sheet, title, cancel, onClose, action, destructive, onAccept,
   function show() {
     if (locked.current) return;
     offset.value = withTiming(0, { duration: reduced ? 0 : sheet ? timing.sheet : timing.dialog,
-      easing: Easing.out(Easing.cubic) });
+      easing: tuned ? enterCurve : Easing.out(Easing.cubic) });
     const tag = findNodeHandle(heading.current);
     if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
   }
-  function close(after?: () => void, velocity = 0) {
+  function close(after?: () => void, velocity = 0, accept = false) {
     if (locked.current || !alive.current) return;
     locked.current = true;
     closing.value = true;
+    onDecision?.(accept);
+    after?.();
     function finish() {
-      if (!alive.current) return;
-      if (after) after();
-      else onClose();
+      if (alive.current) onClose();
     }
     if (reduced) return finish();
     const duration = sheet ? Math.min(timing.sheet, 1000 * measured.value / Math.max(1, velocity)) : timing.exit;
-    offset.value = withTiming(1, { duration: duration * (1 - offset.value),
-      easing: Easing.out(Easing.cubic) }, done => { if (done) runOnJS(finish)(); });
+    const remaining = Math.max(0, 1 - offset.value);
+    const config = tuned && sheet && velocity > 0
+      ? settleTiming(remaining * measured.value, measured.value, velocity, timing.sheet)
+      : { duration: duration * remaining, easing: tuned ? exitCurve : Easing.out(Easing.cubic) };
+    offset.value = withTiming(1, config, done => { if (done) runOnJS(finish)(); });
   }
   const cancelOnly = () => close();
   const release = (velocity: number) => close(undefined, velocity);
@@ -119,13 +148,15 @@ function Surface({ sheet, title, cancel, onClose, action, destructive, onAccept,
     })
     .onEnd((event, success) => {
       if (closing.value) return;
-      if (success && dismissSheet(event.translationY, event.velocityY, measured.value)) runOnJS(release)(event.velocityY);
+      const travel = event.translationY + (refined ? origin.value * measured.value : 0);
+      if (success && event.translationY > 24 && dismissSheet(travel, event.velocityY, measured.value)) runOnJS(release)(event.velocityY);
       else offset.value = withSpring(0, { ...timing.settle, velocity: event.velocityY / measured.value });
     });
   const backdrop = useAnimatedStyle(() => ({ opacity: 1 - offset.value }));
   const panel = useAnimatedStyle(() => ({
     opacity: sheet ? 1 : 1 - offset.value,
-    transform: [{ translateY: offset.value * (sheet ? measured.value : 12) }],
+    transform: sheet || !refined ? [{ translateY: offset.value * (sheet ? measured.value : 12) }] :
+      [{ translateY: offset.value * refinement.dialogLift }, { scale: 1 - (1 - refinement.dialogScale) * offset.value }],
   }));
   return <Modal transparent visible animationType="none" onShow={show} onRequestClose={cancelOnly}>
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -136,7 +167,7 @@ function Surface({ sheet, title, cancel, onClose, action, destructive, onAccept,
         <SafeAreaView pointerEvents="box-none" style={{ flex: 1, justifyContent: sheet ? "flex-end" : "center",
           alignItems: "center", paddingHorizontal: sheet ? 0 : space.lg }}>
           <Animated.View accessibilityViewIsModal onAccessibilityEscape={cancelOnly}
-            onLayout={e => { measured.value = Math.max(1, e.nativeEvent.layout.height + 48); }}
+            onLayout={sheet ? e => { measured.value = Math.max(1, e.nativeEvent.layout.height + 48); } : undefined}
             style={[elevation.floating, { maxHeight: "92%", width: "100%", maxWidth: sheet ? 640 : 440,
               backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md }, panel]}>
             {sheet && <GestureDetector gesture={pan}>
@@ -150,7 +181,7 @@ function Surface({ sheet, title, cancel, onClose, action, destructive, onAccept,
               </View>
               <SheetDismiss.Provider value={close}>{children}</SheetDismiss.Provider>
               {!sheet && <Button label={cancel} secondary={!destructive} onPress={cancelOnly} />}
-              {action && onAccept && <Button label={action} secondary={destructive} onPress={() => close(onAccept)} />}
+              {action && onDecision && <Button label={action} secondary={destructive} onPress={() => close(undefined, 0, true)} />}
             </ScrollView>
             {sheet && <Button label={cancel} secondary onPress={cancelOnly} />}
           </Animated.View>

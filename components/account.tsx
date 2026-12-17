@@ -25,7 +25,7 @@ export function Page({ title, back, children }: React.PropsWithChildren<{ title:
     <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={inset}>
       <View style={section}>
         <Header title={title} action={back && <IconButton label="Back" onPress={back}
-          icon={<ArrowLeft color={c.ink} size={21} />} />} />
+          icon={<ArrowLeft color={c.ink} size={22} />} />} />
         {children}
       </View>
     </ScrollView>

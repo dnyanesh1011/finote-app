@@ -29,13 +29,14 @@ type Props = { result: ReportData; items: Activity[]; currency: string; period: 
 
 export const AnalyticsPanels = memo(function AnalyticsPanels(props: Props) {
   const { hidden } = useVisibility();
+  const { stacked } = useLayout();
   const { result, currency } = props;
   if (hidden) return <Panel><Label>Financial amounts and charts are hidden in Settings.</Label></Panel>;
   return <Reveal style={{ gap: space.md }}>
     <Panel>
       <Label tone="muted" variant="label">Net cash flow</Label>
       <Money large minor={result.net} currency={currency} />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
+      <View style={{ flexDirection: stacked ? "column" : "row", flexWrap: "wrap", gap: space.md }}>
         {(["income", "expense"] as const).map(direction =>
           <View key={direction} style={{ flexGrow: 1, flexShrink: 1, gap: space.xs }}>
             <Label variant="caption" tone="muted">{direction === "income" ? "Income" : "Expenses"}</Label>
@@ -89,7 +90,7 @@ function FlowCharts({ buckets, currency }: { buckets: Bucket[]; currency: string
     </Pressable>;
   };
   return <>
-    <Label accessibilityRole="header" variant="label">Income vs expenses / {currency}</Label>
+    <Label accessibilityRole="header" variant="section">Income vs expenses / {currency}</Label>
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
       <Dot color={c.income} /><Label variant="caption">Income</Label>
       <Dot color={c.expense} /><Label variant="caption">Expenses</Label>
@@ -107,7 +108,7 @@ function FlowCharts({ buckets, currency }: { buckets: Bucket[]; currency: string
       {step(1)}
     </View>
     <View style={{ borderTopWidth: 1, borderColor: c.raised, paddingTop: space.md, gap: space.xs }}>
-      <Label accessibilityRole="header" variant="label">Net cash flow trend / {currency}</Label>
+      <Label accessibilityRole="header" variant="section">Net cash flow trend / {currency}</Label>
       <Label tone="muted" variant="caption">Income less expenses per interval</Label>
     </View>
     <FlowPlot {...plot} trend />
@@ -137,7 +138,7 @@ function Breakdown({ result, currency }: Pick<Props, "result" | "currency">) {
   const perimeter = 2 * Math.PI * 83;
   const total = amountText({ minor: result.expense, currency }, locale);
   return <Panel>
-    <Label accessibilityRole="header" variant="label">Spending by category</Label>
+    <Label accessibilityRole="header" variant="section">Spending by category</Label>
     {!active ? <Label tone="muted">No spending in this period.</Label> : <>
       <Pressable accessible={false} style={{ alignSelf: "center", width: size, height: size }}
         onPress={({ nativeEvent: { locationX, locationY } }) => {
@@ -158,10 +159,12 @@ function Breakdown({ result, currency }: Pick<Props, "result" | "currency">) {
           <Label variant="label" numberOfLines={1} adjustsFontSizeToFit>{total}</Label>
         </View>
       </Pressable>
+      <Reveal key={active.key}>
       <Label variant="caption" accessibilityLiveRegion="polite" accessibilityLabel={"Total expenses " + total + ", " + active.title + ", " + active.percent + ", " + active.text}
         style={{ textAlign: "center" }}>
         {active.title + " / " + active.percent + " / " + active.text}
       </Label>
+      </Reveal>
       <View style={{ gap: space.xs }}>
         {rows.map(r => <Pressable key={r.key} accessibilityRole="button" accessibilityState={{ selected: active === r }}
           accessibilityLabel={r.title + ", " + r.percent + ", " + r.text} onPress={() => choose(r.key)}

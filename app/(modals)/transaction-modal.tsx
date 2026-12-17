@@ -10,6 +10,7 @@ import ButtonComponent from "@/components/button"
 import HeaderComponent from "@/components/header"
 import ModalWrapper from "@/components/modal-wrapper"
 import TextInputComponent from "@/components/text-input"
+import { Label } from "@/components/ui/theme"
 import Typo from "@/components/typo"
 import { expenseCategories, transactionTypes } from "@/constants/data"
 import { colors, radius, spacingX, spacingY } from "@/constants/theme"
@@ -272,9 +273,7 @@ const TransactionModal = () => {
 
           {/* Date picker */}
           <View style={styles.inputContainer}>
-            <Typo color={colors.neutral200} size={16}>
-              Date
-            </Typo>
+            <Label variant="label" style={{ color: colors.neutral200 }}>Date</Label>
             {!showDatePicker && (
               <Pressable
                 style={styles.dateInput}
@@ -311,11 +310,10 @@ const TransactionModal = () => {
 
           {/* amount expense - income */}
           <View style={styles.inputContainer}>
-            <Typo color={colors.neutral200} size={16}>
-              Amount
-            </Typo>
+            <Label variant="label" style={{ color: colors.neutral200 }}>Amount</Label>
             <TextInputComponent
               editable={!loading}
+              inputStyle={{ fontVariant: ["tabular-nums"] }}
               keyboardType="decimal-pad"
               accessibilityLabel="Amount" accessibilityHint={amountError || undefined}
               value={draft}
@@ -327,9 +325,7 @@ const TransactionModal = () => {
 
           <View style={styles.inputContainer}>
             <View style={styles.flexRow}>
-              <Typo color={colors.neutral200} size={16}>
-                Description
-              </Typo>
+              <Label variant="label" style={{ color: colors.neutral200 }}>Description</Label>
               <Typo color={colors.neutral500} size={14}>
                 {" "}
                 (Optional)
@@ -353,9 +349,7 @@ const TransactionModal = () => {
 
           <View style={styles.inputContainer}>
             <View style={styles.flexRow}>
-              <Typo color={colors.neutral200} size={16}>
-                Receipt
-              </Typo>
+              <Label variant="label" style={{ color: colors.neutral200 }}>Receipt</Label>
             </View>
             <Typo color={colors.neutral350} size={14}>
               {transaction.image ? "Existing receipt retained." : "Uploads unavailable pending private storage."}

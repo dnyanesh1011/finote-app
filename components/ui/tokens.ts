@@ -38,14 +38,15 @@ export const typeScale = {
   caption: { fontSize: 13, lineHeight: 19, fontFamily: "InterRegular" },
   body: { fontSize: 16, lineHeight: 24, fontFamily: "InterRegular" },
   label: { fontSize: 15, lineHeight: 22, fontFamily: "InterSemi" },
-  heading: { fontSize: 24, lineHeight: 32, fontFamily: "InterSemi", letterSpacing: -0.6 },
+  heading: { fontSize: 24, lineHeight: 33, fontFamily: "InterSemi", letterSpacing: -0.45 },
+  section: { fontSize: 19, lineHeight: 27, fontFamily: "InterSemi", letterSpacing: -0.25 },
   display: { fontSize: 36, lineHeight: 46, fontFamily: "InterSemi", letterSpacing: -1 },
 };
 
 export function layoutFor(width: number, fontScale: number) {
   const gutter = width < 360 ? space.md : width < 600 ? space.lg : space.xxl;
   return {
-    gutter,
+    gutter, fontScale,
     contentWidth: Math.max(0, Math.min(width - gutter * 2, 720)),
     stacked: width < 360 || fontScale > 1.25,
   };

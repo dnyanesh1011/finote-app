@@ -28,6 +28,7 @@ type Props = {
 
 const Summary = memo(function Summary({ data, loading, error, retry, review }: Feed<WalletType> & Pick<Props, 'review'>) {
   const { hidden, setHidden } = useVisibility();
+  const { stacked } = useLayout();
   const summary = useMemo(() => walletSummary(data), [data]);
   const c = useColors();
   const Visibility = hidden ? Eye : EyeSlash;
@@ -55,9 +56,9 @@ const Summary = memo(function Summary({ data, loading, error, retry, review }: F
         <FinancialCard title={summary.excluded ? "Confirmed balance" : "Total balance"}
           currency={currency} minor={balance} hidden={hidden}
           action={index === 0 && <IconButton label={hidden ? "Show balances" : "Hide balances"}
-            onPress={() => setHidden(!hidden)} icon={<Visibility size={21} color={c.accent} />} />}>
+            onPress={() => setHidden(!hidden)} icon={<Visibility size={22} color={c.accent} />} />}>
           <Label variant="caption" tone="muted">All time · {currency}</Label>
-          {!hidden && <Reveal style={{ flexDirection: "row", flexWrap: "wrap",
+          {!hidden && <Reveal style={{ flexDirection: stacked ? "column" : "row", flexWrap: "wrap",
             gap: space.lg, marginTop: space.sm, borderTopWidth: 1, borderColor: c.raised, paddingTop: space.lg }}>
             <View style={{ flexGrow: 1, flexShrink: 1, gap: space.xs }}>
               <Label variant="caption" tone="muted">Income</Label>
@@ -123,7 +124,7 @@ function Timeline({ name, wallets, transactions, create, search, review, edit, s
         <View style={{ flexGrow: 1 }}><Button secondary label="Add expense" onPress={() => create("expense")} /></View>
       </View>
       <View style={{ marginTop: space.sm }}>
-        <Label variant="heading" accessibilityRole="header">Recent activity</Label>
+        <Label variant="section" accessibilityRole="header">Recent activity</Label>
         <Label tone="muted" variant="caption">{preview ? "Synthetic history" : "Latest 30 transactions"} · UTC</Label>
       </View>
     </View>

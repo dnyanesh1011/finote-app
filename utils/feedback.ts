@@ -9,6 +9,7 @@ export type FeedbackState = { toast?: Notice; dialog?: Decision };
 export function createFeedback(owner?: string) {
   let state: FeedbackState = {};
   let live = true;
+  let exiting: Decision | undefined;
   const listeners = new Set<() => void>();
   function publish(next: FeedbackState) {
     state = next;
@@ -22,7 +23,7 @@ export function createFeedback(owner?: string) {
       return () => { listeners.delete(fn); };
     },
     activate() { live = true; },
-    dispose() { live = false; state = {}; listeners.clear(); },
+    dispose() { live = false; exiting = undefined; state = {}; listeners.clear(); },
     notify(toast: Notice) {
       if (!live || (state.toast?.kind === toast.kind && state.toast.message === toast.message)) return;
       publish({ ...state, toast: { ...toast } });
@@ -35,11 +36,21 @@ export function createFeedback(owner?: string) {
       publish({ dialog: { ...dialog } });
       return true;
     },
-    settle(dialog: Decision, reason: "accept" | "cancel" | "back" | "backdrop") {
-      if (!live || state.dialog !== dialog) return;
-      publish({ ...state, dialog: undefined });
-      if (reason === "accept") dialog.accept();
+    decide(dialog: Decision, accept: boolean) {
+      if (!live || state.dialog !== dialog || exiting) return;
+      // Claim the decision before invoking user code. Exit only retires the surface.
+      exiting = dialog;
+      if (accept) dialog.accept();
       else dialog.reject?.();
+    },
+    retire(dialog: Decision) {
+      if (!live || exiting !== dialog || state.dialog !== dialog) return;
+      exiting = undefined;
+      publish({ ...state, dialog: undefined });
+    },
+    settle(dialog: Decision, reason: "accept" | "cancel" | "back" | "backdrop") {
+      this.decide(dialog, reason === "accept");
+      this.retire(dialog);
     },
   };
 }

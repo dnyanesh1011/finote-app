@@ -1,10 +1,18 @@
 # Finote handover · 2026-12-17
 
+## Phase 2F.3 and 2F.3-R | CLOSED at verified local checkpoint
+
+[Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO. Verification passed 235/235 across 33 files including the 224 baseline. Lab 7/7, types, strict lint, dependencies, Doctor 18/18, minified synthetic bundle, both Android exports, 0/55 development markers in production and Git checks passed. See the linked final gesture section for the latest checks and continuation. Use pnpm.cmd lab:benchmark with diagnostics off. Do not repeat accepted checks or recalibrate motion. The developer authorized this local checkpoint only. The checkpoint is the direct child of ee2f473 on main with subject `feat(ui): refine premium motion, visual hierarchy and financial presentation`. Next is Phase 2F.4 Profile and account security, awaiting explicit authorization.
+
+## Phase 2F.3 | Initial implementation
+
+[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. Device results recorded above. Production remains NO-GO. At this earlier milestone all 208 tests across 31 files passed including all 194 previous cases. Unified lab integration, types, strict lint, Expo compatibility, Doctor 18/18 and Android development and production Hermes exports passed. All 50 development markers absent from production. See the linked checklist for the OnePlus comparison. Do not infer native performance or resolution of clipping from renderer tests.
+
 ## Phase 2F.2 | Functional acceptance complete
 
 Developer-reported OnePlus 15R acceptance in Expo Go over LAN using the unified synthetic lab passed 18/18. Overall animation smoothness **Average**, bottom-sheet gestures **Good**, dialog and toast animations **Average**. Earlier Phase 2F.1 navigation smoothness was **Good**. Functional correctness, financial safety and feedback architecture are accepted locally. Premium motion quality remains unfinished. The subjective target is **Excellent**.
 
-[Physical evidence and local checkpoint](phase-2f2-feedback-system.md) on main following 94e583f. No repeat physical run. Next authorized work must start from the [investigation backlog](phase-2f-roadmap.md), comparing representative interactions before changing any tokens. Preserve the accepted runtime and wait for explicit Phase 2F.3 authorization. Production remains NO-GO.
+[Physical evidence and local checkpoint](phase-2f2-feedback-system.md) on main following 94e583f. No repeat physical run. The next investigation is recorded above. Production remains NO-GO.
 
 Final checks passed. Vitest 194/194 across 29 files including the original 176, 10 new policy tests, seven host tests and one wallet acknowledgement harness. The baseline includes 56 financial-operation emulator, 13 migration planning, 10 reconciliation and 10 navigation tests. Unified lab 7/7, TypeScript clean, strict ESLint clean, Expo dependencies compatible and Doctor 18/18. Android development JS and production Hermes exports passed. Development contained 37/37 original and 6/6 feedback markers. Production contained 0/37 and 0/6 respectively. Recovery and feedback positive controls present. Git whitespace checks passed.
 

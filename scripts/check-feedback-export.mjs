@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 
 const samples = ["Feedback examples", "Sample sheet", "Sample destructive dialog",
   "Simulate pending response", "One sample notice", "Synthetic feedback only."];
+const diagnostics = ["Measure 8 seconds", "Sampling UI callbacks", "Use performance v2", "Next scenario /", "JS 50 ms timer max gap"];
+const motionSamples = ["Motion comparison /", "Use original motion", "Use refined motion",
+  "Replace motion notice", "Motion sample loading", "Motion sample empty", "Synthetic maximum"];
 for (const variant of ["dev", "prod"]) {
   const folder = join(".expo", "feedback-" + variant, "_expo", "static", "js", "android");
   const files = readdirSync(folder).filter(name => /\.(js|hbc)$/.test(name));
@@ -13,6 +16,12 @@ for (const variant of ["dev", "prod"]) {
   const present = text => bundles.some(bytes => bytes.includes(text));
   for (const marker of ["Discard unsaved changes?", "Keep transaction", "Wallet created"])
     assert.ok(present(marker), "Expected live feedback path missing");
+  const found = diagnostics.filter(present);
+  console.log(variant, found.length + "/" + diagnostics.length, "benchmark fixtures");
+  assert.equal(found.length, variant === "dev" ? diagnostics.length : 0);
+  const matches = motionSamples.filter(present);
+  console.log(variant, matches.length + "/" + motionSamples.length, "motion fixtures");
+  assert.equal(matches.length, variant === "dev" ? motionSamples.length : 0);
   const count = samples.filter(present).length;
   console.log(variant, count + "/" + samples.length, "feedback fixtures");
   assert.equal(count, variant === "dev" ? samples.length : 0);

@@ -18,7 +18,7 @@ import { scale, verticalScale } from "@/utils/styling";
 
 export default function CustomTabs({ state, descriptors, navigation }: BottomTabBarProps) {
 	const tick = useSelection();
-	const { reduced } = useMotionPolicy();
+	const { reduced, refined, indicator } = useMotionPolicy();
 	const { bottom, left, right } = useSafeAreaInsets();
 	const c = useColors();
 	const scheme = usePreferences()?.scheme ?? "dark";
@@ -105,9 +105,10 @@ export default function CustomTabs({ state, descriptors, navigation }: BottomTab
 								pressRetentionOffset={motion.retention}
 								style={({ pressed }) => [styles.tabBarItem, pressed && { opacity: motion.pressedOpacity }]}
 							>
-								<Animated.View key={String(isFocused)} entering={isFocused && !reduced ? tabEnter : undefined}>
+								<Animated.View key={refined ? route.key : String(isFocused)} entering={isFocused && !reduced && !refined ? tabEnter : undefined}>
 									{tabbarIcons[route.name]?.(isFocused)}
 								</Animated.View>
+								{isFocused && indicator && <Animated.View pointerEvents="none" entering={indicator} style={{ position: "absolute", top: 0, height: 2, width: 20, borderRadius: 2, backgroundColor: c.accent }} />}
 								<Text style={[styles.labelText, { color: textColor }]}>
 									{label}
 								</Text>

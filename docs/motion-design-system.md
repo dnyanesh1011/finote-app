@@ -18,7 +18,7 @@ Use shared tokens in components/ui/tokens.ts and reusable primitives in componen
 
 ## Accepted navigation baseline
 
-[Phase 2F.1](phase-2f1-gesture-navigation.md) uses Expo Router history, Gesture Handler and Reanimated. Preserve the natural 28-92 dp left activation band. Leave the OS edge alone. Track the finger directly, progressively reveal the prior route, coordinate subtle parallax and restrained edge separation. Protect vertical scrolling, chart controls, keyboards and sheets. Never pop a tab root. Use distance and release velocity for intent and allow interruption of entry and recovery. Complete one approved Back action at most.
+[Phase 2F.1](phase-2f1-gesture-navigation.md) uses Expo Router history, Gesture Handler and Reanimated. Allow starts from the larger of 28 dp or the safe left inset through 50% of the measured navigation panel. Keep completion relative to full width. Leave the OS edge alone. Track the finger directly, progressively reveal the prior route, coordinate subtle parallax and restrained edge separation. Protect vertical scrolling, chart controls, keyboards and sheets. Never pop a tab root. Use distance and release velocity for intent and allow interruption of entry and recovery. Complete one approved Back action at most.
 
 Current Android entry and exit use a 210 ms base, scaled by remaining distance on exit. Recovery uses 130 ms timing. Parallax is 8%. Tabs switch directly with existing feedback. These accepted values remain in force. Release velocity currently informs the decision. Continuous momentum through settling is future refinement.
 
@@ -93,3 +93,13 @@ For changed interactions compare slow drags, flicks, reversals, interrupted reco
 For 2F.5 record device, OS, build, thermal conditions, actual refresh mode and available instrumentation. Separate Expo Go observations from release-build measurements. Repeat comparable warm and cold paths on Standard and 1,000 transactions. Where supported collect frame-time distributions including p95 and p99, missed deadlines, UI and JS workload, React commits, memory before and after repeated push/pop cycles and active listener counts. Compare like-for-like traces. Label unsupported measurements unavailable. Review regressions before changing shared tokens.
 
 Future phases require separate authorization. Production remains NO-GO.
+
+## Phase 2F.3 accepted motion calibration
+
+[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO. The audit and physical protocol are linked above. Keep useMotionPolicy as the preference boundary. System restrictions win. Reuse utils/motion-profile.ts for curves and components/ui/motion.ts for UI builders. Keep discrete user actions on JS and continuous position updates on the UI thread. Never use a visual exit as authorization for a write.
+
+Historical Refined v1 comparison only. This profile used bounded cubic settling on clean releases. For distance d, extent w, positive speed v and base milliseconds b, use the smaller of b sqrt(d/w) and 3000d/v, omitting the speed cap at rest. Initial normalized slope is v times duration divided by 1000d, bounded to 0-3. Terminal speed is zero. Preserve direct tracking and allow interruption. Keep financial data, contrast and hit targets stable during selection changes.
+
+### Gesture comparison
+
+Performance v2 selectively restores original navigation and sheet timing, retains interrupted travel and avoids a toast replacement dip. V2 was promoted following phone acceptance. Preserve its timing. Compare equal-duration callback windows against the observed median with identical data, phone settings and actions. Evaluate perceived quality again with sampling off.

@@ -144,3 +144,5 @@ export function Shell({ children }: React.PropsWithChildren) {
 }
 
 export { CurrencyReview } from "./currency-review";
+
+export { Comparison } from "./feedback-examples";

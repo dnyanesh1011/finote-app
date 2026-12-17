@@ -8,8 +8,8 @@ import { Label, useColors, useLayout } from "./theme";
 import { elevation, radius, space } from "./tokens";
 
 export function Reveal(props: import("react-native").ViewProps) {
-  const { reduced } = useMotionPolicy();
-  return <Animated.View entering={reduced ? undefined : enter} {...props} />;
+  const { reduced, content } = useMotionPolicy();
+  return <Animated.View entering={reduced ? undefined : content ?? enter} {...props} />;
 }
 
 export function Screen({ children }: React.PropsWithChildren) {
@@ -35,22 +35,29 @@ export function Header({ title, action }: { title: string; action?: ReactNode })
 
 export function Skeleton({ label = "Loading" }: { label?: string }) {
   const c = useColors();
+  const { content } = useMotionPolicy();
   return (
+    <Animated.View entering={content}>
     <View accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }}
       accessibilityLabel={label} style={{ padding: space.lg, gap: space.sm, backgroundColor: c.surface,
         borderRadius: radius.md }}>
       {[60, 35].map(width => <View key={width} style={{ width: `${width}%`, height: 16,
         borderRadius: radius.sm, backgroundColor: c.raised }} />)}
     </View>
+    </Animated.View>
   );
 }
 
 export function EmptyState({ title, hint }: { title: string; hint: string }) {
+  const c = useColors();
+  const { content } = useMotionPolicy();
   return (
-    <View style={{ padding: space.xl, alignItems: "center", gap: space.sm }}>
-      <Label variant="label">{title}</Label>
+    <Animated.View entering={content}>
+    <View style={{ padding: space.xl, alignItems: "center", gap: space.sm, borderRadius: radius.lg, backgroundColor: c.surface }}>
+      <Label accessibilityRole="header" variant="section" style={{ textAlign: "center" }}>{title}</Label>
       <Label tone="muted" style={{ textAlign: "center" }}>{hint}</Label>
     </View>
+    </Animated.View>
   );
 }
 

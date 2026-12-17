@@ -55,7 +55,8 @@ try {
     const env = { ...process.env, REACT_NATIVE_PACKAGER_HOSTNAME: host, EXPO_PUBLIC_FINOTE_LAN: host,
       EXPO_PUBLIC_FINOTE_SESSION: session };
     for (const key of Object.keys(env)) if (/^(FIREBASE_|GOOGLE_|GCLOUD_|FIRESTORE_|CI$)/.test(key)) delete env[key];
-    const metro = spawn(process.execPath, [expo, "start", "--go", "--lan", "--clear", "--max-workers", "2", "--port", "8081"],
+    const flags = env.FINOTE_BENCHMARK === "metro" ? ["--no-dev", "--minify"] : [];
+    const metro = spawn(process.execPath, [expo, "start", "--go", "--lan", ...flags, "--clear", "--max-workers", "2", "--port", "8081"],
       { env, stdio: "inherit" });
     const [code] = await once(metro, "exit");
     process.exitCode = code ?? 1;

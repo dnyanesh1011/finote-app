@@ -5,6 +5,7 @@
   "scripts": {
     "build": "pnpm typecheck",
     "lab": "node scripts/start-lab.mjs",
+    "lab:benchmark": "node scripts/start-lab.mjs --benchmark",
     "lab:check": "node scripts/start-lab.mjs --check",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",

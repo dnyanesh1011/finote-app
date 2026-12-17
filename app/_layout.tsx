@@ -17,6 +17,7 @@ import { useColors } from "@/components/ui/theme";
 import "./global.css";
 
 const lab = localTools();
+const Comparison = lab?.Comparison ?? React.Fragment;
 const Shell = lab?.Shell ?? React.Fragment;
 const storage = lab?.storage ?? AsyncStorage;
 
@@ -25,7 +26,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   return <GestureHandlerRootView style={{ flex: 1 }}><PreferencesProvider storage={storage}>
     <PreferenceRoot>
-      <AuthProvider><FeedbackRoot><Shell><Routes /></Shell></FeedbackRoot></AuthProvider>
+      <AuthProvider><Comparison><FeedbackRoot><Shell><Routes /></Shell></FeedbackRoot></Comparison></AuthProvider>
     </PreferenceRoot>
   </PreferencesProvider></GestureHandlerRootView>;
 }

@@ -58,9 +58,12 @@ export function Ledger({ items, header, edit, empty }: {
     ListEmptyComponent={empty ? <EmptyState title="No transactions" hint="No activity matches this view." /> : null} />;
 }
 
-function Choice({ name, selected, choose }: { name: string; selected: boolean; choose: () => void }) {
+function Choice({ name, selected, choose, close }: { name: string; selected: boolean; choose: () => void; close: () => void }) {
   const dismiss = React.useContext(SheetDismiss);
-  return <Tile label={name} selected={selected} onPress={() => dismiss ? dismiss(choose) : choose()}>
+  return <Tile label={name} selected={selected} onPress={() => {
+    if (dismiss) dismiss(choose);
+    else { choose(); close(); }
+  }}>
     <Label tone={selected ? "accent" : "ink"}>{name}</Label>
   </Tile>;
 }
@@ -93,7 +96,7 @@ export function Picker({ label, value, options, onChange }: {
     {open && <BottomSheet visible title={label} onClose={() => setOpen(false)}>
       <View style={{ gap: space.sm }}>
         {options.map(option => <Choice name={option.name} key={option.id} selected={option.id === value}
-          choose={() => { onChange(option.id); setOpen(false); }} />)}
+          choose={() => onChange(option.id)} close={() => setOpen(false)} />)}
       </View>
     </BottomSheet>}
   </>;

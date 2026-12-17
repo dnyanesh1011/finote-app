@@ -1,3 +1,4 @@
+import { RestoreGestureTiming } from "../utils/motion-profile";
 import React, { act, createElement as h } from "react";
 import { create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -21,7 +22,7 @@ vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: "Safe", useSafe
 vi.mock("react-native-reanimated", () => ({
   default: { View: "Animated" }, FadeIn: { duration: () => "in" }, FadeOut: { duration: () => "out" },
   Easing: { out: () => "ease" }, useSharedValue: value => React.useRef({ value }).current,
-  withTiming: (value, _, finish) => { finish?.(true); return value; }, cancelAnimation: vi.fn(),
+  withTiming: (value, config, finish) => { env.duration = config.duration; finish?.(true); return value; }, cancelAnimation: vi.fn(),
   withSpring: value => value, runOnJS: fn => fn, useAnimatedStyle: fn => fn,
 }));
 vi.mock("react-native-gesture-handler", () => ({
@@ -113,5 +114,17 @@ it("keeps explicit sheet dismissal and persistent accessible errors with reduced
   expect(env.pan.enabled).toBe(false);
   expect(tree.root.findByProps({ accessibilityRole: "alert" }).props.accessibilityLiveRegion).toBe("assertive");
   tree.root.findByProps({ label: "Close" }).props.onPress();
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("uses original proportional sheet dismissal in v2 after a half-height drag", async () => {
+  const onClose = vi.fn();
+  await act(async () => tree.update(h(RestoreGestureTiming.Provider, { value: true },
+    h(FeedbackRoot, {}, h(BottomSheet, { visible: true, title: "Wallet", onClose }, "Body")))));
+  tree.root.findByType("Modal").props.onShow();
+  env.pan.onStart();
+  env.pan.onUpdate({ translationY: 350 });
+  env.pan.onEnd({ translationY: 350, velocityY: 400 }, true);
+  expect(env.duration).toBe(145);
   expect(onClose).toHaveBeenCalledTimes(1);
 });

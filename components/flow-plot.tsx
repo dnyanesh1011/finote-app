@@ -2,6 +2,9 @@ import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, G, Line, Polyline, Rect, Text as Caption } from "react-native-svg";
 import { domain, type Bucket } from "@/utils/chart-series";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { useMotionPolicy } from "./ui/motion";
+import { enterCurve, refinement } from "@/utils/motion-profile";
 import { useColors, useLayout } from "./ui/theme";
 import { space } from "./ui/tokens";
 
@@ -14,10 +17,23 @@ const height = 126;
 const bottom = top + height;
 const axis = 58;
 
+// Move only the focus band. All values, ticks, bars and line points switch atomically.
+function FocusBand({ selected, step, color }: { selected: number; step: number; color: string }) {
+  const x = useSharedValue(selected * step);
+  React.useLayoutEffect(() => {
+    x.value = withTiming(selected * step, { duration: refinement.selection, easing: enterCurve });
+  }, [selected, step, x]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 2, left: axis + step * 0.02,
+    width: step * 0.96, height: bottom + 4, borderRadius: 6, backgroundColor: color, opacity: 0.12 }, style]} />;
+}
+
 export function FlowPlot({ points, selected, select, trend = false, locale }: {
   points: FlowPoint[]; selected: number; select: (index: number) => void; trend?: boolean; locale: string;
 }) {
   const c = useColors();
+  const { refined, reduced } = useMotionPolicy();
+  const glide = refined && !reduced;
   const { contentWidth } = useLayout();
   const width = Math.max(180, contentWidth - 2 * space.lg - space.sm);
   const step = (width - axis) / points.length;
@@ -34,12 +50,16 @@ export function FlowPlot({ points, selected, select, trend = false, locale }: {
     }) };
   }, [points, trend, locale]);
   const y = (minor: number) => top + height * position(minor);
+  const line = useMemo(() => trend ? points.map((p, i) =>
+    (axis + step * (i + 0.5)) + "," + (top + height * position(p.net))).join(" ") : "",
+    [points, position, step, trend]);
   const stride = Math.max(1, Math.ceil(32 / step));
   return <View style={{ height: bottom + 26 }}>
+    {glide && <FocusBand selected={selected} step={step} color={c.accent} />}
     <Svg accessible={false} pointerEvents="none" width="100%" height="100%"
       viewBox={"0 0 " + (width + space.sm) + " " + (bottom + 26)} preserveAspectRatio="none">
-      <Rect x={center(selected) - step * 0.48} y={2} width={step * 0.96} height={bottom + 4}
-        rx={6} fill={c.accent} opacity={0.12} />
+      {!glide && <Rect x={center(selected) - step * 0.48} y={2} width={step * 0.96} height={bottom + 4}
+        rx={6} fill={c.accent} opacity={0.12} />}
       {ticks.map(({ value, label }) => <G key={value}>
         <Line x1={axis} x2={width} y1={y(value)} y2={y(value)} stroke={c.outline}
           strokeDasharray={value ? "3 4" : undefined} opacity={value ? 0.36 : 0.85} />
@@ -47,7 +67,7 @@ export function FlowPlot({ points, selected, select, trend = false, locale }: {
           <Caption x={axis - 7} y={y(value) + 4} textAnchor="end" fontSize={11} fill={c.muted}>{label}</Caption>}
       </G>)}
       {trend && <Polyline fill="none" stroke={c.accent} strokeWidth={2.5} strokeLinejoin="round"
-        points={points.map((p, i) => center(i) + "," + y(p.net)).join(" ")} />}
+        points={line} />}
       {points.map((p, i) => {
         const active = i === selected;
         const x = center(i);

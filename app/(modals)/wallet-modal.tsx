@@ -116,7 +116,7 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
       <Picker label="Currency" options={currencies} value={currency} onChange={value => { setCurrency(value); if (error.startsWith("Choose a currency")) setError(""); }} />}
     <Label variant="caption" tone="muted">Currency is fixed when the wallet is created.</Label>
     {wallet ? <>
-    <Label variant="label">Optional image</Label>
+    <Label variant="section">Optional image</Label>
     <Label variant="caption" tone="muted">Only choose a public icon. Never upload receipts or personal information.</Label>
     <ImageUpload file={typeof image === "number" ? null : image} placeholder="Choose icon"
       onSelect={setImage} onClear={() => setImage(null)} />
