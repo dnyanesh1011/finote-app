@@ -9,6 +9,12 @@ import { SUPPORTED_CURRENCY_CODES } from "@/utils/money";
 import { auth, host, session } from "./local-firebase";
 import lab from "./lab.json";
 
+const reviewHelp = {
+  choices: "Check the wallet and each entry separately. An older entry may use a different currency. Leave this review if you cannot verify them all.",
+  conflict: "Conflicting currencies. Confirmation blocked. Every entry must match the wallet. Check the original records before continuing.",
+  uncertain: "Confirmation could not be verified. Reconnect and reopen the wallet to check its status before trying again.",
+};
+
 const options = SUPPORTED_CURRENCY_CODES.map(id => ({ id, name: id }));
 type Proposal = { review: string; plan: {
   walletId: string; name: string; opening: number; income: number; expense: number; balance: number;
@@ -67,7 +73,7 @@ export function CurrencyReview({ wallet }: { wallet: Wallet }) {
       else throw new Error();
     } catch {
       cancel();
-      fail("Unable to verify confirmation. Reconnect and reopen the wallet. Changed records require a fresh reconciliation.");
+      fail(reviewHelp.uncertain);
     } finally {
       clearTimeout(timer);
       exit.retry();
@@ -77,6 +83,7 @@ export function CurrencyReview({ wallet }: { wallet: Wallet }) {
   }
   const plan = proposal?.plan;
   return <View style={{ gap: 12 }}>
+    {busy && <Label accessibilityLiveRegion="polite">Checking the wallet and its history...</Label>}
     {!!error && <Label accessibilityRole="alert">{error}</Label>}
     {!plan ? <Button loading={busy} label="Review historical currency" onPress={() => request(owner, "review")} /> :
       <>
@@ -87,10 +94,10 @@ export function CurrencyReview({ wallet }: { wallet: Wallet }) {
           <Label>Confirm {code} for this wallet and both listed records. Their IDs and values stay unchanged. No exchange conversion. This decision is recorded and cannot be edited here.</Label>
           <Button label={"Confirm " + code} disabled={!complete} loading={busy} onPress={() => request(owner, "confirm")} />
         </> : <>
-          <Label>Choose each currency independently. If unsure, cancel. Mixed currencies require separate investigation.</Label>
+          <Label>{reviewHelp.choices}</Label>
           {choices.map((value, i) => <Picker key={i} label={i ? "Record " + i : "Wallet"} options={options}
             value={value} onChange={next => choose(old => old.map((v, j) => i === j ? next : v))} />)}
-          {choices.every(Boolean) && !complete && <Label tone="expense">Conflicting currencies. Confirmation blocked.</Label>}
+          {choices.every(Boolean) && !complete && <Label tone="expense">{reviewHelp.conflict}</Label>}
           <Button label="Review changes" disabled={!complete} onPress={() => review(true)} />
         </>}
         <Button secondary label="Cancel" disabled={busy} onPress={cancel} />

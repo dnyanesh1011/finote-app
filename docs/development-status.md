@@ -1,8 +1,16 @@
 # Finote handover · 2026-12-17
 
+## Phase 2F.2 | Functional acceptance complete
+
+Developer-reported OnePlus 15R acceptance in Expo Go over LAN using the unified synthetic lab passed 18/18. Overall animation smoothness **Average**, bottom-sheet gestures **Good**, dialog and toast animations **Average**. Earlier Phase 2F.1 navigation smoothness was **Good**. Functional correctness, financial safety and feedback architecture are accepted locally. Premium motion quality remains unfinished. The subjective target is **Excellent**.
+
+[Physical evidence and local checkpoint](phase-2f2-feedback-system.md) on main following 94e583f. No repeat physical run. Next authorized work must start from the [investigation backlog](phase-2f-roadmap.md), comparing representative interactions before changing any tokens. Preserve the accepted runtime and wait for explicit Phase 2F.3 authorization. Production remains NO-GO.
+
+Final checks passed. Vitest 194/194 across 29 files including the original 176, 10 new policy tests, seven host tests and one wallet acknowledgement harness. The baseline includes 56 financial-operation emulator, 13 migration planning, 10 reconciliation and 10 navigation tests. Unified lab 7/7, TypeScript clean, strict ESLint clean, Expo dependencies compatible and Doctor 18/18. Android development JS and production Hermes exports passed. Development contained 37/37 original and 6/6 feedback markers. Production contained 0/37 and 0/6 respectively. Recovery and feedback positive controls present. Git whitespace checks passed.
+
 ## Phase 2F.1 | Physical acceptance complete
 
-Based on 44a2b9a. [OnePlus acceptance and verification](phase-2f1-gesture-navigation.md). Developer-reported 16/16 passed, zero failed or unobserved, no additional defects. Good subjective smoothness and Natural activation. Follow the [motion design system](motion-design-system.md). Preserve the accepted implementation. Await explicit Phase 2F.2 approval for feedback work. Production NO-GO. All [release gates](production-roadmap.md) remain mandatory.
+Based on 44a2b9a. [OnePlus acceptance and verification](phase-2f1-gesture-navigation.md). Developer-reported 16/16 passed, zero failed or unobserved, no additional defects. Good subjective smoothness and Natural activation. Follow the [motion design system](motion-design-system.md). Preserve the accepted implementation. Phase 2F.2 was subsequently authorized. Production NO-GO. All [release gates](production-roadmap.md) remain mandatory.
 
 Final local checks passed. Vitest 176/176 in 26 files (166 baseline plus 10 navigation tests), including 56 financial operations, 13 migration planner and 10 reconciliation tests. All seven unified lab scenarios passed. TypeScript and strict ESLint clean. Dependencies compatible. Doctor 18/18. Android development and production Hermes exports passed with 37/37 and 0/37 lab markers respectively and all five positive controls in both. Git whitespace checks passed. No changes to services, rules or dependencies.
 

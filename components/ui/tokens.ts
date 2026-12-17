@@ -55,3 +55,8 @@ export const navigationMotion = {
   forward: motion.standard, close: motion.standard, cancel: motion.quick,
   auth: "fade", tab: "none", nativeModal: motion.modal,
 } as const;
+
+export const feedbackMotion = {
+  dialog: 210, sheet: 290, toast: 190, exit: 150, hold: 3400,
+  settle: { damping: 30, stiffness: 260, mass: 1, overshootClamping: true },
+} as const;

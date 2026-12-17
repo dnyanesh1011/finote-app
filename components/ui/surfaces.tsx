@@ -63,7 +63,7 @@ export function ErrorState({ message, retry }: { message: string; retry: () => v
   );
 }
 
-type Overlay = React.PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>;
+export type Overlay = React.PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>;
 
 export function ModalContainer({ visible, title, onClose, children, sheet }: Overlay & { sheet?: boolean }) {
   const c = useColors();
@@ -89,6 +89,11 @@ export function ModalContainer({ visible, title, onClose, children, sheet }: Ove
   );
 }
 
+export const SheetContext = React.createContext<React.ComponentType<Overlay> | null>(null);
+export const SheetDismiss = React.createContext<((after?: () => void) => void) | null>(null);
+
 export function BottomSheet(props: Overlay) {
+  const Sheet = React.useContext(SheetContext);
+  if (Sheet) return props.visible ? <Sheet {...props} /> : null;
   return <ModalContainer {...props} sheet />;
 }

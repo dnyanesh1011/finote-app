@@ -1,5 +1,6 @@
+import { useFeedback } from "@/hooks/use-feedback";
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, Switch, View } from "react-native";
+import { ScrollView, Switch, View } from "react-native";
 import { Image } from "expo-image";
 import Constants from "expo-constants";
 import { ArrowLeft, ArrowUpRight, CaretRight, ChartBar, FileArrowDown, GearSix,
@@ -87,10 +88,11 @@ export function Profile({ user, go, back, logout }: Back & {
   const active = useRef(true);
   const locked = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const feedback = useFeedback();
   function confirm() {
-    Alert.alert("Sign out?", "You will need to sign in again to access this account.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: async () => {
+    feedback.confirm({
+      title: "Sign out?", message: "You will need to sign in again to access this account.",
+      cancel: "Cancel", action: "Sign out", destructive: true, accept: async () => {
         if (!active.current || locked.current) return;
         locked.current = true;
         setBusy(true);
@@ -99,8 +101,8 @@ export function Profile({ user, go, back, logout }: Back & {
           if (active.current) setFailed(!ok);
         } catch { if (active.current) setFailed(true); }
         finally { locked.current = false; if (active.current) setBusy(false); }
-      } },
-    ]);
+      },
+    });
   }
   return <Page title="Profile" back={back}>
     <Identity user={user} />
@@ -113,6 +115,7 @@ export function Profile({ user, go, back, logout }: Back & {
 }
 
 export function EditProfile({ user, back, save }: Back & { user: UserType; save: (name: string) => Promise<boolean> }) {
+  const feedback = useFeedback();
   const [draft, change] = useState<string>();
   const name = draft ?? user?.name ?? "";
   const [busy, setBusy] = useState(false);
@@ -127,7 +130,7 @@ export function EditProfile({ user, back, save }: Back & { user: UserType; save:
     try {
       const ok = await save(name.trim());
       if (active.current) {
-        if (ok) back();
+        if (ok) { feedback.notify("Profile updated"); back(); }
         else setFailed(true);
       }
     } catch { if (active.current) setFailed(true); }
@@ -159,23 +162,26 @@ const formats = [
 
 export function Settings({ back }: Back) {
   const prefs = usePreferences()!;
+  const feedback = useFeedback();
+  const update = (patch: Parameters<typeof prefs.update>[0]) =>
+    prefs.update(patch, () => feedback.notify("Preferences saved"));
   const visibility = useVisibility();
   const c = useColors();
   return <Page title="Settings" back={back}>
     <Label variant="label">Appearance</Label>
     <Segments options={["System", "Light", "Dark"] as const}
       value={prefs.theme === "system" ? "System" : prefs.theme === "light" ? "Light" : "Dark"}
-      onChange={mode => prefs.update({ theme: mode === "System" ? "system" : mode === "Light" ? "light" : "dark" })} />
+      onChange={mode => update({ theme: mode === "System" ? "system" : mode === "Light" ? "light" : "dark" })} />
     <View style={{ backgroundColor: c.surface, borderRadius: radius.md, padding: space.lg }}>
       <Toggle label="Hide financial amounts" checked={visibility.hidden} disabled={!visibility.ready}
         change={visibility.setHidden} />
       <Label variant="caption" tone="muted">For this account on this device. Editing forms and exports still contain amounts.</Label>
-      <Toggle label="Haptic feedback" checked={prefs.haptics} change={haptics => prefs.update({ haptics })} />
-      <Toggle label="Reduce motion" checked={prefs.reduceMotion} change={reduceMotion => prefs.update({ reduceMotion })} />
+      <Toggle label="Haptic feedback" checked={prefs.haptics} change={haptics => update({ haptics })} />
+      <Toggle label="Reduce motion" checked={prefs.reduceMotion} change={reduceMotion => update({ reduceMotion })} />
       <Label variant="caption" tone="muted">System motion restrictions always apply.</Label>
     </View>
     <Picker label="Numbers" value={prefs.locale} options={formats}
-      onChange={locale => { if (locale === "currency" || locale === "en-IN" || locale === "en-US") prefs.update({ locale }); }} />
+      onChange={locale => { if (locale === "currency" || locale === "en-IN" || locale === "en-US") update({ locale }); }} />
     {(prefs.failed || visibility.failed) && <Label accessibilityRole="alert" tone="expense">
       Preferences may not be saved. Check device storage and try changing the setting again.
     </Label>}

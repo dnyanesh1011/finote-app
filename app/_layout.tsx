@@ -1,3 +1,4 @@
+import { FeedbackRoot } from "@/components/ui/feedback";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NavigationLayer, RevealProvider } from "@/components/navigation-layer";
 import { localTools } from "@/config/runtime";
@@ -24,7 +25,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   return <GestureHandlerRootView style={{ flex: 1 }}><PreferencesProvider storage={storage}>
     <PreferenceRoot>
-      <AuthProvider><Shell><Routes /></Shell></AuthProvider>
+      <AuthProvider><FeedbackRoot><Shell><Routes /></Shell></FeedbackRoot></AuthProvider>
     </PreferenceRoot>
   </PreferencesProvider></GestureHandlerRootView>;
 }

@@ -1,3 +1,7 @@
+import { useFeedback } from "@/hooks/use-feedback";
+import { InlineNotice } from "@/components/ui/notice";
+import { Picker } from "@/components/ledger"
+import { outcome, reviewHelp } from "@/utils/feedback"
 import { useDraftExit } from "@/hooks/use-draft-exit"
 import { useSubmission } from "@/hooks/use-submission"
 import { usePreferences, useVisibility } from "@/context/preferences"
@@ -33,7 +37,6 @@ import { useLocalSearchParams, useNavigation } from "expo-router"
 import * as Icons from "phosphor-react-native"
 import React, { useEffect, useState } from "react"
 import {
-  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -41,7 +44,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native"
-import { Dropdown } from "react-native-element-dropdown"
+
 
 const TransactionModal = () => {
   const { hidden } = useVisibility()
@@ -60,6 +63,9 @@ const TransactionModal = () => {
   })
 
   const [draft, setDraft] = useState(String(oldTransaction.amount ?? ""))
+  const feedback = useFeedback()
+  const [error, report] = useState("")
+  const [amountError, setAmountError] = useState("")
   const [loading, setLoading] = useState(false)
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [submissionId] = useState(createTransactionId)
@@ -109,16 +115,21 @@ const TransactionModal = () => {
     if (!submission.active()) return
     const { type, description, category, date, walletId, image } =
       transaction
+    report("")
+    setAmountError("")
+    if (Array.from(description ?? "").length > 500) return report("Description must be 500 characters or fewer.")
     let amount: number
     try {
       amount = parseFinancialInput(draft)
     } catch (error) {
-      Alert.alert("Invalid amount", error instanceof Error ? error.message : "Check the amount.")
+      const message = error instanceof Error ? error.message : "Check the amount."
+      setAmountError(message)
+      report(message)
       return
     }
     const selected = wallets.find(w => w.id === walletId)
     if (walletId && (!selected || !walletCurrency(selected))) {
-      Alert.alert("Currency unconfirmed", "Review the wallet and its history before saving.")
+      report(reviewHelp.blocked)
       return
     }
     if (
@@ -127,11 +138,11 @@ const TransactionModal = () => {
       !date ||
       !walletId
     ) {
-      Alert.alert("Transaction", "Please fill in all required fields")
+      report(!walletId ? "Choose a wallet." : !category ? "Choose an expense category." : "Check the type and date.")
       return
     }
     if (!user?.uid) {
-      Alert.alert("Transaction", "Sign in before saving a transaction.")
+      report("Sign in again before saving.")
       return
     }
     let transactionData: TransactionType = {
@@ -163,16 +174,13 @@ const TransactionModal = () => {
       if (!submission.active()) return
       if (saved) {
         exit.saved()
+        feedback.notify(oldTransaction?.id ? "Transaction updated" : "Transaction saved")
         navigation.goBack()
-        Alert.alert(
-          "Transaction",
-          oldTransaction?.id
-            ? "Transaction updated successfully"
-            : "Transaction added successfully",
-        )
       } else {
-        Alert.alert("Transaction", result.msg || "Could not save transaction.")
+        report(outcome(result, "").message)
       }
+    } catch {
+      if (!saved && submission.active()) report(outcome(undefined, "").message)
     } finally {
       if (!saved) {
         exit.retry()
@@ -193,11 +201,13 @@ const TransactionModal = () => {
       if (!submission.active()) return
       if (saved) {
         exit.saved()
+        feedback.notify("Transaction deleted")
         navigation.goBack()
-        Alert.alert("Transaction", "Transaction deleted successfully")
       } else {
-        Alert.alert("Transaction", result.msg || "Could not delete transaction.")
+        report(outcome(result, "").message)
       }
+    } catch {
+      if (!saved && submission.active()) report(outcome(undefined, "").message)
     } finally {
       if (!saved) {
         exit.retry()
@@ -207,32 +217,10 @@ const TransactionModal = () => {
     }
   }
 
-  //Function show delete alert for deleting wallet
-  const showDeleteAlert = () => {
-    Alert.alert(
-      "Delete Transaction",
-      "Are you sure you want to delete this transaction?  \nThis action will delete all data related to this transaction.",
-      [
-        { text: "Cancel", onPress: () => {}, style: "cancel" },
-        {
-          text: "Delete",
-          onPress: () => OnDelete(),
-          style: "destructive",
-        },
-      ],
-    )
-  }
-
-  // const renderLabel = () => {
-  //   if (value || isFocus) {
-  //     return (
-  //       <Text style={[styles.label, isFocus && { color: "blue" }]}>
-  //         Dropdown label
-  //       </Text>
-  //     );
-  //   }
-  //   return null;
-  // };
+  const showDeleteAlert = () => feedback.confirm({
+    title: "Delete transaction?", message: "This removes the entry and reverses its effect on the wallet. You cannot undo this action.",
+    cancel: "Keep transaction", action: "Delete transaction", destructive: true, accept: OnDelete,
+  })
 
   if (!submission.valid) return null
   return (
@@ -251,96 +239,32 @@ const TransactionModal = () => {
         >
           {/* inputContainer */}
           <View style={styles.inputContainer}>
-            <Typo color={colors.neutral200} size={16}>
-              Type
-            </Typo>
-            {/* drop down input */}
-            <Dropdown
-              style={styles.dropDownContainer}
-              activeColor={colors.neutral700}
-              placeholderStyle={styles.dropdownPlaceholder}
-              selectedTextStyle={styles.dropDownSelectedText}
-              iconStyle={styles.dropDownIcon}
-              data={transactionTypes}
-              maxHeight={300}
-              labelField="label"
-              valueField="value"
-              itemTextStyle={styles.dropDownItemText}
-              itemContainerStyle={styles.dropdownItemContainer}
-              containerStyle={styles.dropDownListContainer}
-              value={transaction.type}
-              onChange={(item) => {
-                setTransactionData({ ...transaction, type: item.value })
-              }}
-            />
+            <Picker label="Type" value={transaction.type}
+              options={transactionTypes.map(item => ({ id: item.value, name: item.label }))}
+              onChange={type => setTransactionData({ ...transaction, type })} />
           </View>
 
           {/* inputContainer */}
           <View style={styles.inputContainer}>
-            <Typo color={colors.neutral200}>Wallet</Typo>
             {walletLoading && <Typo size={13}>Loading wallets...</Typo>}
             {walletError && (
               <Typo size={13} color={colors.rose}>
                 {walletError}
               </Typo>
             )}
-            {/* drop down input */}
-            <Dropdown
-              style={styles.dropDownContainer}
-              activeColor={colors.neutral700}
-              placeholderStyle={styles.dropdownPlaceholder}
-              selectedTextStyle={styles.dropDownSelectedText}
-              iconStyle={styles.dropDownIcon}
-              data={wallets?.map((wallet) => ({
-                label: !walletCurrency(wallet) ? wallet.name + " (currency unconfirmed)" : hidden ? wallet.name : `${wallet?.name} (${amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" }, locale)})`,
-                value: wallet?.id,
-              }))}
-              maxHeight={300}
-              labelField="label"
-              valueField="value"
-              itemTextStyle={styles.dropDownItemText}
-              itemContainerStyle={styles.dropdownItemContainer}
-              containerStyle={styles.dropDownListContainer}
-              placeholder={"Select a wallet"}
-              value={transaction.walletId}
-              onChange={(item) => {
-                setTransactionData({
-                  ...transaction,
-                  walletId: item.value || "",
-                })
-              }}
-            />
+            <Picker label="Wallet" value={transaction.walletId}
+              options={wallets.map(wallet => ({ id: wallet.id,
+                name: !walletCurrency(wallet) ? wallet.name + " (currency unconfirmed)" : hidden ? wallet.name :
+                  wallet.name + " (" + amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" }, locale) + ")" }))}
+              onChange={walletId => { report(""); setTransactionData({ ...transaction, walletId }) }} />
           </View>
 
           {/* expense category Container */}
           {transaction.type === "expense" && (
             <View style={styles.inputContainer}>
-              <Typo color={colors.neutral200} size={16}>
-                Expense Category
-              </Typo>
-              {/* drop down input */}
-              <Dropdown
-                style={styles.dropDownContainer}
-                activeColor={colors.neutral700}
-                placeholderStyle={styles.dropdownPlaceholder}
-                selectedTextStyle={styles.dropDownSelectedText}
-                iconStyle={styles.dropDownIcon}
-                data={Object.values(expenseCategories)}
-                maxHeight={300}
-                labelField="label"
-                valueField="value"
-                itemTextStyle={styles.dropDownItemText}
-                itemContainerStyle={styles.dropdownItemContainer}
-                containerStyle={styles.dropDownListContainer}
-                placeholder={"Select a category"}
-                value={transaction.category}
-                onChange={(item) => {
-                  setTransactionData({
-                    ...transaction,
-                    category: item.value || "",
-                  })
-                }}
-              />
+              <Picker label="Expense category" value={transaction.category ?? ""}
+                options={Object.values(expenseCategories).map(item => ({ id: item.value, name: item.label }))}
+                onChange={category => { report(""); setTransactionData({ ...transaction, category }) }} />
             </View>
           )}
 
@@ -393,8 +317,9 @@ const TransactionModal = () => {
             <TextInputComponent
               editable={!loading}
               keyboardType="decimal-pad"
+              accessibilityLabel="Amount" accessibilityHint={amountError || undefined}
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={value => { setDraft(value); if (amountError) { setAmountError(""); report("") } }}
             />
           </View>
 
@@ -412,6 +337,7 @@ const TransactionModal = () => {
             </View>
             <TextInputComponent
               editable={!loading}
+              accessibilityLabel="Description" accessibilityHint="Optional, up to 500 characters"
               value={transaction.description}
               maxLength={500}
               multiline
@@ -437,7 +363,7 @@ const TransactionModal = () => {
           </View>
         </ScrollView>
       </View>
-      {/* footer area*/}
+      <InlineNotice kind={loading ? "pending" : "error"} message={loading ? "Waiting for confirmation..." : error} />
       <View style={styles.footer}>
         {oldTransaction?.id && !loading && (
           <ButtonComponent
@@ -492,17 +418,6 @@ const styles = StyleSheet.create({
   inputContainer: {
     gap: spacingY._10,
   },
-  androidDropDown: {
-    height: verticalScale(54),
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    fontSize: verticalScale(14),
-    color: colors.white,
-    borderColor: colors.neutral350,
-    borderRadius: radius._17,
-    borderCurve: "continuous",
-  },
   flexRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -526,45 +441,6 @@ const styles = StyleSheet.create({
     marginRight: spacingX._7,
     paddingHorizontal: spacingY._15,
     borderRadius: radius._10,
-  },
-  dropDownContainer: {
-    height: verticalScale(54),
-    borderWidth: 1,
-    borderColor: colors.neutral350,
-    paddingHorizontal: spacingX._15,
-    borderRadius: radius._15,
-    borderCurve: "continuous",
-  },
-  dropDownItemText: {
-    color: colors.white,
-  },
-  dropDownSelectedText: {
-    color: colors.white,
-    fontSize: verticalScale(14),
-  },
-  dropDownListContainer: {
-    backgroundColor: colors.neutral900,
-    borderRadius: radius._15,
-    borderCurve: "continuous",
-    paddingVertical: spacingY._7,
-    top: 5,
-    borderColor: colors.neutral500,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 1,
-    shadowRadius: 15,
-    elevation: 5,
-  },
-  dropdownPlaceholder: {
-    color: colors.white,
-  },
-  dropdownItemContainer: {
-    borderRadius: radius._15,
-    marginHorizontal: spacingX._7,
-  },
-  dropDownIcon: {
-    height: verticalScale(30),
-    tintColor: colors.neutral350,
   },
   transactionDesc: {
     flexDirection: "row",

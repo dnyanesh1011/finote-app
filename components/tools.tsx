@@ -1,6 +1,7 @@
+import { useFeedback } from "@/hooks/use-feedback";
 import { Reveal } from "./ui/surfaces";
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Keyboard, Platform, View } from "react-native";
+import { Keyboard, Platform, View } from "react-native";
 import { Page } from "./account";
 import { Picker } from "./ledger";
 import { Button, Field } from "./ui/controls";
@@ -101,12 +102,14 @@ export function ExportForm({ back, save, preview }: Back & {
       if (active.current) loading(false);
     }
   }
+  const feedback = useFeedback();
   function confirm() {
     Keyboard.dismiss();
     try { dateRange(from, through); } catch { set("Check both dates and their order. Use YYYY-MM-DD."); return; }
-    Alert.alert("Save sensitive financial data?", "The CSV includes amounts, notes and IDs even when hidden. Choose a private local folder.", [
-      { text: "Cancel", style: "cancel" }, { text: "Continue", onPress: run },
-    ]);
+    feedback.confirm({
+      title: "Save sensitive financial data?", message: "The CSV includes amounts, notes and IDs even when hidden. Choose a private local folder.",
+      cancel: "Cancel", action: "Continue", accept: run,
+    });
   }
   return <Page title="Export transactions" back={back}>
     <Label>CSV · Inclusive UTC dates</Label>

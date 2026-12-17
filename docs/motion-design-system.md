@@ -24,6 +24,14 @@ Current Android entry and exit use a 210 ms base, scaled by remaining distance o
 
 Reject positional snaps, blank frames, background flashes, duplicate actions and avoidable remounts. Preserve native Back and visible alternatives. A cancelled drag returns to the same screen and state.
 
+## Phase 2F.2 accepted functional baseline
+
+feedbackMotion in components/ui/tokens.ts defines 210 ms dialog entry, 290 ms sheet entry, 190 ms toast entry, 150 ms short exit and a 3.4 second toast lifetime. The sheet handle follows vertical travel directly and projects velocity for release. Interrupted drags return through a clamped spring. Reduced motion skips these transitions and retains labeled actions. Button press scale is 0.97. Sheet tracking uses shared values directly with controlled spring cancellation. These settings describe the implementation. Their optimality is unproven. [Physical evidence](phase-2f2-feedback-system.md) is limited to the recorded cases. No change to 2F.1 navigation thresholds.
+
+Developer-reported OnePlus 15R acceptance in Expo Go over LAN using the unified synthetic lab passed 18/18. Overall animation smoothness **Average**, bottom-sheet gestures **Good**, dialog and toast animations **Average**. Earlier Phase 2F.1 navigation smoothness was **Good**. Functional correctness, financial safety and feedback architecture are accepted locally. Premium motion quality remains unfinished. The subjective target is **Excellent**.
+
+Keep Telegram as the qualitative benchmark. Use the [mandatory 2F.3 investigation](phase-2f-roadmap.md) for controlled comparisons. The ratings establish no frame rate, dropped-frame count, frame-time stability, memory benefit, benchmark equivalence or broader accessibility certification. Comprehensive profiling belongs to 2F.5.
+
 ## Future calibration hypotheses
 
 These ranges guide prototypes in authorized sprints. They do not override accepted runtime tokens.

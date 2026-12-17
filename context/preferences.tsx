@@ -28,7 +28,7 @@ export function decodePreferences(raw: string | null): Preferences {
 
 type Device = Preferences & {
   systemReduced?: boolean;
-  scheme: "dark" | "light"; update: (patch: Partial<Preferences>) => void; failed: boolean;
+  scheme: "dark" | "light"; update: (patch: Partial<Preferences>, acknowledged?: () => void) => void; failed: boolean;
 };
 const DeviceContext = createContext<Device | null>(null);
 const AmountContext = createContext<{
@@ -55,11 +55,15 @@ export function PreferencesProvider({ storage, children }: React.PropsWithChildr
     }, () => { if (active) { set(defaults); failure(true); } });
     return () => { active = false; };
   }, [storage]);
-  const update = useCallback((patch: Partial<Preferences>) => {
+  const update = useCallback((patch: Partial<Preferences>, acknowledged?: () => void) => {
     const next = decodePreferences(JSON.stringify({ ...current.current, ...patch }));
     current.current = next;
     set(next);
-    void save(storage, deviceKey, next).then(() => failure(false), () => failure(true));
+    void save(storage, deviceKey, next).then(() => {
+      if (current.current !== next) return;
+      failure(false);
+      acknowledged?.();
+    }, () => { if (current.current === next) failure(true); });
   }, [storage]);
   const value = useMemo<Device | null>(() => settings && ({
     ...settings, failed, update, scheme: settings.theme === "system"

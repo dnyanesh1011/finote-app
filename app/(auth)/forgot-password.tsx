@@ -1,4 +1,6 @@
-import { Alert, StyleSheet, View } from "react-native";
+import { InlineNotice } from "@/components/ui/notice"
+import { useFeedback } from "@/hooks/use-feedback"
+import { ScrollView, StyleSheet, View } from "react-native";
 import React, { useState } from "react";
 import ScreenWrapper from "@/components/screen-wrapper";
 import Typo from "@/components/typo";
@@ -15,33 +17,29 @@ const ForgotPassword = () => {
   const router = useRouter();
   const { forgotPassword } = useAuth();
   const [email, setEmail] = useState("");
+  const feedback = useFeedback()
+  const [error, report] = useState("")
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async () => {
-    if (!email) {
-      Alert.alert("Warning", "Please enter your email");
-      return;
-    }
-    setLoading(true);
-    const res = await forgotPassword(email);
-    setLoading(false);
-
-    if (res.success) {
-      Alert.alert(
-        "Success",
-        "A link to reset your password has been sent to your email"
-      );
-      router.back();
-    }
-    if (!res.success) {
-      Alert.alert("Error", res.msg);
-      setEmail("");
-    }
+    if (loading) return
+    report("")
+    if (!email.trim()) return report("Enter your email address.")
+    setLoading(true)
+    try {
+      const res = await forgotPassword(email.trim())
+      if (!feedback.active()) return
+      if (res.success) {
+        feedback.notify("Check your email for reset instructions.", "info")
+        router.back()
+      } else report("Check your email address and connection before trying again.")
+    } catch { report("Check your connection before trying again.") }
+    finally { setLoading(false) }
   };
 
   return (
     <ScreenWrapper>
-      <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <BackButton iconSize={28} />
 
         <View style={styles.headerContainer}>
@@ -69,13 +67,14 @@ const ForgotPassword = () => {
               />
             }
           />
+          <InlineNotice message={error} />
           <Button onPress={handleSubmit} loading={loading}>
             <Typo fontWeight={"700"} color={colors.white} size={21}>
               Reset Password
             </Typo>
           </Button>
         </View>
-      </View>
+      </ScrollView>
     </ScreenWrapper>
   );
 };
@@ -84,7 +83,8 @@ export default ForgotPassword;
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
+    paddingBottom: spacingY._30,
     gap: spacingY._30,
     paddingHorizontal: spacingX._20,
   },

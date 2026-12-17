@@ -1,4 +1,6 @@
-import { Alert, Image, Pressable, StyleSheet, View } from "react-native"
+import { InlineNotice } from "@/components/ui/notice"
+import { useFeedback } from "@/hooks/use-feedback"
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import React, { useState } from "react"
 import ScreenWrapper from "@/components/screen-wrapper"
 import Typo from "@/components/typo"
@@ -26,9 +28,13 @@ const SignUp = () => {
   const [email, setEmail] = useState("")
   const [name, setName] = useState("")
   const [password, setPassword] = useState("")
+  const feedback = useFeedback()
+  const [error, report] = useState("")
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async () => {
+    if (loading) return
+    report("")
     try {
       const parsed = signUpSchema.parse({ name, email, password })
 
@@ -40,15 +46,15 @@ const SignUp = () => {
       )
 
       if (!res.success) {
-        Alert.alert("Error", res.msg || "Something went wrong")
-      } else {
+        report("Check your details and connection, or try signing in.")
+      } else if (feedback.active()) {
         router.replace("/(tabs)")
       }
     } catch (err) {
       if (err instanceof ZodError) {
-        Alert.alert("Validation Error", err.issues[0].message)
+        report(err.issues[0].message)
       } else {
-        Alert.alert("Error", "Network error. Please try again.")
+        report("Check your connection and try again.")
       }
     } finally {
       setLoading(false)
@@ -57,7 +63,7 @@ const SignUp = () => {
 
   return (
     <ScreenWrapper>
-      <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={styles.logoContainer}>
           <Image
             source={require("@/public/images/splash-icon.png")}
@@ -112,6 +118,7 @@ const SignUp = () => {
               />
             }
           />
+          <InlineNotice message={error} />
           <Button onPress={handleSubmit} loading={loading}>
             <Typo fontWeight={"700"} color={colors.white} size={21}>
               Create an account
@@ -142,7 +149,7 @@ const SignUp = () => {
             />
           </Pressable>
         </View> */}
-      </View>
+      </ScrollView>
     </ScreenWrapper>
   )
 }
@@ -151,7 +158,8 @@ export default SignUp
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
+    paddingBottom: spacingY._30,
     gap: spacingY._30,
     paddingHorizontal: spacingX._20,
   },

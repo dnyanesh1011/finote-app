@@ -1,3 +1,6 @@
+import { useFeedback } from "@/hooks/use-feedback";
+import { InlineNotice } from "@/components/ui/notice";
+import { outcome, walletNameError } from "@/utils/feedback";
 import { useDraftExit } from "@/hooks/use-draft-exit";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { localTools } from "@/config/runtime";
@@ -62,10 +65,13 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
   const [error, setError] = useState("");
   const original = useRef({ name, image }).current;
   const exit = useDraftExit(name !== original.name || image !== original.image || !!currency);
+  const feedback = useFeedback();
   const navigation = useNavigation();
   const submission = useSubmission(uid, () => navigation.isFocused());
 
   async function submit() {
+    if (walletNameError(name)) return setError(walletNameError(name));
+    if (!wallet && !currency) return setError("Choose a currency for this wallet.");
     if (!submission.active() || !exit.begin() || !submission.begin()) return;
     let saved = false;
     setBusy(true);
@@ -81,11 +87,11 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
       if (!submission.active()) return;
       if (result.success) {
         if (!wallet) await storage.setItem(pendingKey, "").catch(() => {});
-        if (submission.active()) { exit.saved(); navigation.goBack(); }
+        if (submission.active()) { exit.saved(); feedback.notify(wallet ? "Wallet updated" : "Wallet created"); navigation.goBack(); }
       }
-      else setError(result.msg || "Could not update this wallet.");
+      else setError(outcome(result, "").message);
     } catch {
-      if (submission.active()) setError("Wallet unavailable. Please try again.");
+      if (submission.active()) setError(outcome(undefined, "").message);
     } finally {
       if (!saved) {
         exit.retry();
@@ -104,10 +110,10 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
         setError("");
       }} />
     </>}
-    <Field label="Wallet name" value={name} editable={!busy} onChangeText={setName}
+    <Field label="Wallet name" value={name} error={name ? walletNameError(name) || undefined : undefined} editable={!busy} onChangeText={value => { setName(value); if (error === walletNameError(name)) setError(""); }}
       maxLength={80} placeholder="Everyday spending" />
     {wallet ? <Label tone="muted">Currency · {walletCurrency(wallet) ?? "Unconfirmed"}</Label> :
-      <Picker label="Currency" options={currencies} value={currency} onChange={setCurrency} />}
+      <Picker label="Currency" options={currencies} value={currency} onChange={value => { setCurrency(value); if (error.startsWith("Choose a currency")) setError(""); }} />}
     <Label variant="caption" tone="muted">Currency is fixed when the wallet is created.</Label>
     {wallet ? <>
     <Label variant="label">Optional image</Label>
@@ -115,8 +121,8 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
     <ImageUpload file={typeof image === "number" ? null : image} placeholder="Choose icon"
       onSelect={setImage} onClear={() => setImage(null)} />
     </> : <Label tone="muted">You can add a public icon after creating the wallet.</Label>}
-    {!!error && <Label accessibilityRole="alert" tone="expense">{error}</Label>}
-    <Button loading={busy} disabled={!name.trim() || (!wallet && (!currency || !requestId))}
+    <InlineNotice message={busy ? "Waiting for wallet confirmation..." : error} kind={busy ? "pending" : "error"} />
+    <Button loading={busy} disabled={!wallet && !requestId}
       label={wallet ? "Save changes" : "Create wallet"} onPress={() => submit()} />
     <Button disabled={busy} label="Cancel" secondary onPress={() => router.back()} />
     {wallet && <Label tone="muted">Wallet deletion is disabled pending trusted history verification.</Label>}

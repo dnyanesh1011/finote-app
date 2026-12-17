@@ -1,5 +1,6 @@
+import { useFeedback } from "@/hooks/use-feedback";
 import React, { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, Keyboard, Platform, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { cancelAnimation, Easing, runOnJS, SharedValue, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useIsFocused, useNavigation, useNavigationState, usePreventRemove, useRoute } from "@react-navigation/native";
@@ -32,6 +33,7 @@ export function NavigationLayer({ children }: React.PropsWithChildren) {
 }
 
 function Panel({ children }: React.PropsWithChildren) {
+  const feedback = useFeedback();
   const navigation = useNavigation();
   const route = useRoute();
   const previous = useNavigationState(state => state.routes[state.routes.findIndex(r => r.key === route.key) - 1]);
@@ -99,10 +101,12 @@ function Panel({ children }: React.PropsWithChildren) {
     const result = gate.request();
     if (result === "leave") return leave();
     if (!closing.value) restore();
-    if (result === "ask") Alert.alert("Discard unsaved changes?", "Your changes have not been saved.", [
-      { text: "Keep editing", style: "cancel", onPress: () => gate.decide(false) },
-      { text: "Discard", style: "destructive", onPress: () => { if (gate.decide(true)) leave(); } },
-    ], { cancelable: false });
+    if (result === "ask") feedback.confirm({
+      title: "Discard unsaved changes?", message: "Your changes have not been saved.",
+      cancel: "Keep editing", action: "Discard", destructive: true,
+      reject: () => gate.decide(false),
+      accept: () => { if (gate.decide(true) && navigation.isFocused()) leave(); },
+    });
   });
 
   const back = () => {

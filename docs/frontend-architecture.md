@@ -4,6 +4,12 @@
 
 Follow the [motion design system](motion-design-system.md) across navigation, feedback, controls, account flows and financial presentation. The accepted 2F.1 baseline takes precedence over future prototype ranges. Share tokens and keep motion independent from financial mutations.
 
+## Phase 2F.2 feedback
+
+Developer-reported OnePlus 15R acceptance in Expo Go over LAN using the unified synthetic lab passed 18/18. Overall animation smoothness **Average**, bottom-sheet gestures **Good**, dialog and toast animations **Average**. Earlier Phase 2F.1 navigation smoothness was **Good**. Functional correctness, financial safety and feedback architecture are accepted locally. Premium motion quality remains unfinished. The subjective target is **Excellent**. Preserve the single host and accepted 2F.1 route behavior during [future investigation](phase-2f-roadmap.md).
+
+[Feedback contract](phase-2f2-feedback-system.md). One FeedbackRoot inside AuthProvider scopes decisions and transient notices to the current UID. Keep recoverable and uncertain financial results in the form. Picker uses a modal surface with a separate vertical handle and native scroll content. The underlying navigation stack retains its 2F.1 gesture policy.
+
 ## Phase 2F.1 navigation
 
 [Navigation architecture and device checklist](phase-2f1-gesture-navigation.md). Expo Router retains the stack. Android modal routes use transparent presentation and a Reanimated panel. Wallet detail now has a stack entry. Keep the previous screen mounted for interactive reveal and register financial drafts with useDraftExit. The tab roots and auth screens have no custom back pan.

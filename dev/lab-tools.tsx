@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { doc, runTransaction } from "firebase/firestore";
@@ -8,6 +8,7 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/controls";
 import { Label, useColors } from "@/components/ui/theme";
+import { FeedbackExamples } from "./feedback-examples";
 import { Screen } from "@/components/ui/surfaces";
 import Dashboard from "@/components/dashboard";
 import { auth, firestore, host, session } from "./local-firebase";
@@ -22,7 +23,10 @@ const kinds = Object.keys(lab.scenarios) as Scenario[];
 const Tools = createContext({ open: () => {}, simulation: "", recover: () => {} });
 
 export function Entry() {
-  return <Button label="Developer Tools" secondary onPress={useContext(Tools).open} />;
+  return <>
+    <Button label="Developer Tools" secondary onPress={useContext(Tools).open} />
+    <FeedbackExamples />
+  </>;
 }
 
 export function HomeView(props: React.ComponentProps<typeof Dashboard>) {
@@ -50,7 +54,8 @@ export function Shell({ children }: React.PropsWithChildren) {
   const current = kinds.find(kind => email?.startsWith(kind + "-") && email.endsWith("@example.invalid"));
   const name = current ? lab.scenarios[current] : user ? "Manual login" : "Signed out";
   const recover = React.useCallback(() => simulate(""), []);
-  const open = () => { fail(""); show(true); };
+  const [resetKind, setResetKind] = useState<Scenario>();
+  const open = () => { setResetKind(undefined); fail(""); show(true); };
 
   // One phone can exercise a stale form through the normal client rules.
   async function changeStandardNote() {
@@ -125,11 +130,11 @@ export function Shell({ children }: React.PropsWithChildren) {
             label="Simulate another edit to Lab entry 18" onPress={changeStandardNote} />}
           {kinds.map(kind => <View key={kind} style={{ gap: 4 }}>
             <Button disabled={busy} label={lab.scenarios[kind]} onPress={() => select(kind)} />
-            <Button disabled={busy} secondary label={"Reset " + lab.scenarios[kind]} onPress={() =>
-              Alert.alert("Reseed " + lab.scenarios[kind] + "?", "Replace this scenario with a new local account. Previous changes stay only in the old emulator account until shutdown.", [
-                { text: "Cancel", style: "cancel" },
-                { text: "Reseed", onPress: () => select(kind, true) },
-              ])} />
+            {resetKind === kind ? <>
+              <Label accessibilityRole="alert">Replace this scenario with a new synthetic account? Changes remain in the previous emulator account until shutdown.</Label>
+              <Button disabled={busy} label="Keep account" onPress={() => setResetKind(undefined)} />
+              <Button disabled={busy} secondary label="Reseed" onPress={() => { setResetKind(undefined); void select(kind, true); }} />
+            </> : <Button disabled={busy} secondary label={"Reset " + lab.scenarios[kind]} onPress={() => setResetKind(kind)} />}
           </View>)}
           <Button secondary disabled={busy} label="Close" onPress={() => show(false)} />
         </ScrollView>

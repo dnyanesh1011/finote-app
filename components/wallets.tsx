@@ -1,3 +1,4 @@
+import { reviewHelp } from "@/utils/feedback";
 import { useAppearance, useVisibility, usePreferences } from "@/context/preferences";
 import React, { memo, useCallback, useMemo } from "react";
 import { View } from "react-native";
@@ -72,7 +73,7 @@ function Content({ review, wallets, history, selected, select, form, edit, schem
       {!summary && <ErrorState message="Totals are unavailable." retry={wallets.retry} />}
       {!!summary?.excluded && <Label tone="muted">Unconfirmed wallets are excluded from totals.</Label>}
       {selected && !walletCurrency(selected) && <Label tone="muted">
-        Balance unavailable. Reconcile the opening balance, history and currency before making financial changes.
+        Balance unavailable. {reviewHelp.blocked}
       </Label>}
       {selected && hidden && !walletCurrency(selected) &&
         <Button secondary label="Show balances to review history" onPress={() => hide(false)} />}

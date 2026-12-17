@@ -1,3 +1,6 @@
+import { passwordError } from "@/utils/feedback"
+import { InlineNotice } from "@/components/ui/notice"
+import { useFeedback } from "@/hooks/use-feedback"
 import BackButton from "@/components/back-button"
 import Button from "@/components/button"
 import Header from "@/components/header"
@@ -10,7 +13,7 @@ import { scale, verticalScale } from "@/utils/styling"
 import { useRouter } from "expo-router"
 import * as Icons from "phosphor-react-native"
 import React, { useState } from "react"
-import { Alert, ScrollView, StyleSheet, View } from "react-native"
+import { ScrollView, StyleSheet, View } from "react-native"
 
 const ChangePasswordModal = () => {
   const { updatePassword } = useAuth()
@@ -20,42 +23,28 @@ const ChangePasswordModal = () => {
     newPassword: "",
     confirmPassword: "",
   })
+  const feedback = useFeedback()
+  const [error, report] = useState("")
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async () => {
+    if (loading) return
+    report("")
     const { oldPassword, newPassword, confirmPassword } = passwords
 
-    if (!oldPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
-      Alert.alert("Warning", "Please fill all the fields")
-      return
-    }
-
-    if (newPassword !== confirmPassword) {
-      Alert.alert("Warning", "New password does not match")
-      return
-    }
-
-    if (newPassword.length < 6) {
-      Alert.alert("Warning", "New password must be at least 6 characters")
-      return
-    }
-
+    const issue = passwordError(oldPassword, newPassword, confirmPassword)
+    if (issue) return report(issue)
     setLoading(true)
-    const res = await updatePassword(oldPassword, newPassword)
-    setLoading(false)
-
-    if (res.success) {
-      Alert.alert("Success", "Password updated successfully", [
-        {
-          text: "OK",
-          onPress: () => {
-            router.back()
-          },
-        },
-      ])
-    } else {
-      Alert.alert("Error", res.msg || "Failed to update password")
-    }
+    try {
+      const res = await updatePassword(oldPassword, newPassword)
+      if (!feedback.active()) return
+      if (res.success) {
+        feedback.notify("Password updated")
+        router.back()
+      } else report("Check your current password and connection, then try again.")
+    } catch {
+      report("Check your connection and verify your password before retrying.")
+    } finally { setLoading(false) }
   }
 
   return (
@@ -123,6 +112,7 @@ const ChangePasswordModal = () => {
           </View>
         </ScrollView>
       </View>
+      <InlineNotice message={error} />
       <View style={styles.footer}>
         <Button onPress={handleSubmit} loading={loading} style={{ flex: 1 }}>
           <Typo color={colors.white} fontWeight={"700"}>

@@ -5,7 +5,7 @@ import { Moon, Sun } from "phosphor-react-native";
 import Animated from "react-native-reanimated";
 import { Row } from "./dashboard";
 import { IconButton } from "./ui/controls";
-import { BottomSheet, Header, EmptyState, ErrorState, Skeleton } from "./ui/surfaces";
+import { SheetDismiss, BottomSheet, Header, EmptyState, ErrorState, Skeleton } from "./ui/surfaces";
 import { Label, useColors } from "./ui/theme";
 import { Scheme, space, radius } from "./ui/tokens";
 import { usePressFeedback } from "./ui/motion";
@@ -58,6 +58,13 @@ export function Ledger({ items, header, edit, empty }: {
     ListEmptyComponent={empty ? <EmptyState title="No transactions" hint="No activity matches this view." /> : null} />;
 }
 
+function Choice({ name, selected, choose }: { name: string; selected: boolean; choose: () => void }) {
+  const dismiss = React.useContext(SheetDismiss);
+  return <Tile label={name} selected={selected} onPress={() => dismiss ? dismiss(choose) : choose()}>
+    <Label tone={selected ? "accent" : "ink"}>{name}</Label>
+  </Tile>;
+}
+
 export function Picker({ label, value, options, onChange }: {
   label: string; value: string; options: { id: string; name: string }[]; onChange: (id: string) => void;
 }) {
@@ -85,10 +92,8 @@ export function Picker({ label, value, options, onChange }: {
     </Tile>
     {open && <BottomSheet visible title={label} onClose={() => setOpen(false)}>
       <View style={{ gap: space.sm }}>
-        {options.map(option => <Tile label={option.name} key={option.id} selected={option.id === value}
-          onPress={() => { onChange(option.id); setOpen(false); }}>
-          <Label tone={option.id === value ? "accent" : "ink"}>{option.name}</Label>
-        </Tile>)}
+        {options.map(option => <Choice name={option.name} key={option.id} selected={option.id === value}
+          choose={() => { onChange(option.id); setOpen(false); }} />)}
       </View>
     </BottomSheet>}
   </>;
