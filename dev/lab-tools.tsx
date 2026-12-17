@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from "r
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { doc, runTransaction } from "firebase/firestore";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/auth-context";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/controls";
 import { Label, useColors } from "@/components/ui/theme";
 import { Screen } from "@/components/ui/surfaces";
 import Dashboard from "@/components/dashboard";
-import { auth, host, session } from "./local-firebase";
+import { auth, firestore, host, session } from "./local-firebase";
 import lab from "./lab.json";
 
 export const storage = {
@@ -50,6 +51,30 @@ export function Shell({ children }: React.PropsWithChildren) {
   const name = current ? lab.scenarios[current] : user ? "Manual login" : "Signed out";
   const recover = React.useCallback(() => simulate(""), []);
   const open = () => { fail(""); show(true); };
+
+  // One phone can exercise a stale form through the normal client rules.
+  async function changeStandardNote() {
+    const owner = auth.currentUser;
+    if (current !== "standard" || !owner || lock.current || user?.uid !== owner.uid) return;
+    lock.current = true;
+    setBusy(true);
+    fail("");
+    try {
+      const ref = doc(firestore, "transactions", owner.uid + "-0-17");
+      await runTransaction(firestore, async tx => {
+        const row = (await tx.get(ref)).data();
+        if (!row || row.uid !== owner.uid || auth.currentUser !== owner) throw new Error();
+        const revision = row.revision + 1;
+        tx.update(ref, { revision, description: "Lab entry 18 / updated " + revision });
+      });
+      show(false);
+    } catch {
+      fail("Open a fresh Standard scenario and check the local connection.");
+    } finally {
+      setBusy(false);
+      lock.current = false;
+    }
+  }
 
   async function select(kind: Scenario, reset = false) {
     if (lock.current) return;
@@ -96,6 +121,8 @@ export function Shell({ children }: React.PropsWithChildren) {
           <Label tone="muted">Synthetic data only. Switching leaves the current screen. Loading and error simulate Home responses.</Label>
           {busy && <Label accessibilityLiveRegion="polite">Preparing local account...</Label>}
           {!!error && <Label accessibilityRole="alert" tone="expense">{error}</Label>}
+          {current === "standard" && <Button secondary disabled={busy}
+            label="Simulate another edit to Lab entry 18" onPress={changeStandardNote} />}
           {kinds.map(kind => <View key={kind} style={{ gap: 4 }}>
             <Button disabled={busy} label={lab.scenarios[kind]} onPress={() => select(kind)} />
             <Button disabled={busy} secondary label={"Reset " + lab.scenarios[kind]} onPress={() =>
@@ -110,3 +137,5 @@ export function Shell({ children }: React.PropsWithChildren) {
     </Modal>
   </Tools.Provider>;
 }
+
+export { CurrencyReview } from "./currency-review";

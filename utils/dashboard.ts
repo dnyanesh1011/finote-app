@@ -1,5 +1,5 @@
+import { trustedMoney, readMoneyMinorUnits, SUPPORTED_CURRENCY_CODES } from "./money";
 import type { TransactionType, WalletType } from "@/types";
-import { readMoneyMinorUnits, SUPPORTED_CURRENCY_CODES } from "./money";
 import { utcDateKey } from "./reporting-date";
 
 const headingDate = new Intl.DateTimeFormat("en-US", {
@@ -10,7 +10,7 @@ export type Activity = TransactionType & { id: string };
 export type Direction = "income" | "expense";
 
 function confirmed(record: WalletType | TransactionType) {
-  return record.moneyVersion === 2 && record.currencyCode &&
+  return trustedMoney(record) && record.currencyCode &&
     SUPPORTED_CURRENCY_CODES.includes(record.currencyCode) ? record.currencyCode : null;
 }
 
@@ -51,10 +51,11 @@ export function activityRows(items: Activity[]) {
     previous = day;
     const currency = confirmed(item);
     return {
-      id: item.id, heading, currency, minor: item.amountMinorUnits,
-      type: item.type, category: item.category, description: item.description,
+      id: item.id, revision: item.revision ?? 0, heading, currency, minor: item.amountMinorUnits,
+      type: item.type, category: typeof item.category === "string" ? item.category : "",
+      description: typeof item.description === "string" ? item.description : "",
       iso: valid ? date.toISOString() : null, walletId: item.walletId, uid: item.uid,
-      amount: item.amount, image: item.image,
+      amount: item.amount, image: typeof item.image === 'string' ? item.image : null,
     };
   });
 }
@@ -64,7 +65,7 @@ export type ActivityRow = ReturnType<typeof activityRows>[number];
 export function editParams(row: ActivityRow) {
   if (!row.iso) return null;
   return {
-    id: row.id, type: row.type, amount: String(row.amount), category: row.category,
+    id: row.id, revision: String(row.revision), type: row.type, amount: String(row.amount), category: row.category,
     date: row.iso, description: row.description, image: row.image,
     uid: row.uid, walletId: row.walletId,
   };

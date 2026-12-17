@@ -1,6 +1,6 @@
+import { trustedMoney, SUPPORTED_CURRENCY_CODES } from "./money";
 import type { WalletType } from "@/types";
 import type { Activity } from "./dashboard";
-import { SUPPORTED_CURRENCY_CODES } from "./money";
 import { groupTransactionsByPeriod } from "./transaction-statistics";
 import { getUtcReportingRange, ReportingPeriod, utcDateKey } from "./reporting-date";
 
@@ -9,7 +9,7 @@ export type Feed<T> = { data: T[]; loading: boolean; error: string | null; retry
 
 export function walletCurrency(wallet: WalletType) {
   const code = wallet.currencyCode;
-  return wallet.moneyVersion === 2 && code && SUPPORTED_CURRENCY_CODES.includes(code) ? code : null;
+  return trustedMoney(wallet) && code && SUPPORTED_CURRENCY_CODES.includes(code) ? code : null;
 }
 
 export function historyFor(items: Activity[], wallet: Wallet) {
@@ -39,7 +39,7 @@ export function partition(items: Activity[], wallets: Wallet[], period: Reportin
     const wallet = lookup.get(t.walletId);
     const code = wallet && walletCurrency(wallet);
     if (!Number.isFinite(stamp) || !wallet || wallet.uid !== t.uid || !code ||
-        t.moneyVersion !== 2 || code !== t.currencyCode) {
+        !trustedMoney(t) || code !== t.currencyCode) {
       excluded++;
       continue;
     }
@@ -58,7 +58,7 @@ function add(a: number, b: number) {
 
 export function report(items: Activity[], period: ReportingPeriod, now: Date) {
   try {
-    if (!items.length || items.some(t => t.moneyVersion !== 2 || !t.currencyCode)) return null;
+    if (!items.length || items.some(t => !trustedMoney(t) || !t.currencyCode)) return null;
     const grouped = groupTransactionsByPeriod(items, period, now);
     let income = 0, expense = 0;
     const categories = new Map<string, number>();
@@ -68,7 +68,7 @@ export function report(items: Activity[], period: ReportingPeriod, now: Date) {
     }
     for (const t of grouped.transactions) {
       if (t.type !== "expense") continue;
-      const key = t.category || "Other";
+      const key = typeof t.category === "string" && t.category ? t.category : "Other";
       categories.set(key, add(categories.get(key) ?? 0, t.amountMinorUnits!));
     }
     const net = income - expense;

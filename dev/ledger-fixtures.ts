@@ -6,7 +6,7 @@ export function ledgerFixtures(count: number, scenario = "mixed") {
   const empty = scenario === "empty";
   const wallets: Wallet[] = empty ? [] : ["INR", "USD", "INR", undefined].map((currencyCode, i) => ({
     id: "sample-" + i, uid: "demo", name: ["Everyday", "Studio", "Reserve", "Archive"][i],
-    image: null, currencyCode, moneyVersion: currencyCode ? 2 : 1,
+    image: null, currencyCode, moneyVersion: currencyCode ? 2 : 1, currencyOrigin: currencyCode ? "created-v1" : undefined,
     amountMinorUnits: i === 2 ? 876543210987654 : 80000000,
     totalIncomeMinorUnits: 0, totalExpensesMinorUnits: 0,
   }));

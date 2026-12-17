@@ -1,6 +1,10 @@
 # Phase 2F | Approved requirements and feasibility
 
-Planning only. Phase 2E functional acceptance is complete. Wait for explicit Phase 2F approval. No 2F implementation, commit, deployment or live data work is authorized by this plan. See [acceptance](phase-2e-acceptance.md) and [status](development-status.md).
+Phase 2F.0 financial remediation was separately authorized for local implementation. See [remediation](financial-remediation.md). Wait for approval before 2F.1 or later implementation, commits or deployment. See [acceptance](phase-2e-acceptance.md) and [status](development-status.md).
+
+## Current gate
+
+[Phase 2F.0-R](phase-2f0-remediation.md) addresses the nine financial findings. The developer approved H2 and H4 containment and the local checkpoint. Seven findings resolved, two contained and zero open locally. Independent external financial and security review remains mandatory. Production NO-GO. Phase 2F.1 requires separate authorization. Keep wallet deletion disabled. Inventory pre-contract origins, verify opening evidence and independently review rules before any production decision. Phase 2F.1 remains unauthorized.
 
 ## Priority and dependencies
 

@@ -5,6 +5,11 @@ type RecordCounts = {
 
 type ReconciliationSummary = {
   consistent: boolean;
+  schemaValid: boolean;
+  monetaryRepresentationValid: boolean;
+  currencyConfirmed: boolean;
+  openingEvidenceComplete: boolean;
+  ledgerMatches: boolean;
   walletCount: number;
   issueCount: number;
   issues: Array<{
@@ -45,9 +50,9 @@ export function restoreVerifiedBackup(
 };
 
 export function createMoneyMigrationPlan(input: {
-  source: unknown;
+  sourceText: string | Uint8Array;
+  backupText: string | Uint8Array;
   approvals?: unknown;
-  backupVerification?: ReturnType<typeof verifyBackupPair>;
 }): {
   report: {
     plannerVersion: number;

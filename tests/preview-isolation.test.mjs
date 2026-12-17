@@ -14,6 +14,13 @@ it.each(previews)("starts %s outside Router and excludes Firebase initialization
     if (!spec.startsWith(".") && !spec.startsWith("@/")) return;
     const base = spec.startsWith("@/") ? resolve(spec.slice(2)) : resolve(parent, spec);
     if (/\.(png|jpg|ttf)$/.test(base)) return;
+    if (base.endsWith(".json")) {
+      expect(spec).toBe("./currency-codes.json");
+      const entries = Object.entries(JSON.parse(readFileSync(base, "utf8")));
+      expect(entries).toHaveLength(20);
+      expect(entries.every(([code, digits]) => /^[A-Z]{3}$/.test(code) && digits === 2)).toBe(true);
+      return;
+    }
     const file = [".ts", ".tsx", ".js", "/index.ts", "/index.tsx"].map(ext => base + ext).find(existsSync);
     expect(file, spec).toBeDefined();
     if (visited.has(file)) return;

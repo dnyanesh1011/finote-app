@@ -1,6 +1,11 @@
 export function isSupportedCurrency(value: unknown): boolean;
 export function reconcileWalletData(input: unknown): {
   reportVersion: 3;
+  schemaValid: boolean;
+  monetaryRepresentationValid: boolean;
+  currencyConfirmed: boolean;
+  openingEvidenceComplete: boolean;
+  ledgerMatches: boolean;
   readOnly: true;
   reportingUnit: "integer minor units";
   wallets: Array<{
@@ -12,6 +17,9 @@ export function reconcileWalletData(input: unknown): {
     storedIncomeMinorUnits: number | null;
     transactionExpenseMinorUnits: number;
     storedExpenseMinorUnits: number | null;
+    currencyConfirmed: boolean;
+    ledgerMatches: boolean;
+    balanceVerification: "opening_required" | "matched" | "review_required";
     openingBalanceKnown: boolean;
     openingBalanceMinorUnits: number | null;
     storedBalanceMinorUnits: number | null;

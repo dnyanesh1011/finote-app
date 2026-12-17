@@ -29,7 +29,8 @@ export const createOrUpdateTransaction = (
 };
 
 export const deleteTransaction = (
-  transactionId: string
+  transactionId: string,
+  revision: number
 ): Promise<ResponseType> => {
   const uid = auth.currentUser?.uid;
   if (!uid) {
@@ -38,5 +39,5 @@ export const deleteTransaction = (
       msg: "Sign in before deleting a transaction.",
     });
   }
-  return runFinancialDeletion(firestore, uid, transactionId);
+  return runFinancialDeletion(firestore, uid, transactionId, revision);
 };

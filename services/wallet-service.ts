@@ -4,7 +4,7 @@ import {
   collection,
   doc,
   getDoc,
-  setDoc,
+  runTransaction,
   updateDoc,
 } from "firebase/firestore";
 import { z } from "zod";
@@ -30,8 +30,11 @@ const walletInputSchema = z.object({
   uid: z.string().trim().min(1).optional(),
 });
 
+export const createWalletRequestId = () => doc(collection(firestore, "wallets")).id;
+
 export const createOrUpdateWallet = async (
-  walletData: Partial<WalletType>
+  walletData: Partial<WalletType>,
+  requestId?: string
 ): Promise<ResponseType> => {
   let uploadedImage = false;
   try {
@@ -43,8 +46,13 @@ export const createOrUpdateWallet = async (
       throw new Error("Wallet owner does not match the signed-in user.");
     }
 
+    if (!parsed.data.id && Object.keys(walletData).some(key => !["uid", "name", "image", "currencyCode"].includes(key)))
+      throw new Error("New wallets must start empty. Only name, currency and public icon are accepted.");
+    if (!parsed.data.id && !/^[A-Za-z0-9]{20}$/.test(requestId ?? ""))
+      throw new Error("Missing wallet creation request. Reopen the form.");
     let image = parsed.data.image;
     if (image && typeof image !== "string" && typeof image !== "number" && image.uri) {
+      if (!parsed.data.id) throw new Error("Save the wallet first, then choose its public icon.");
       const upload = await uploadFileToCloudinary(image, "wallets");
       if (!upload.success || typeof upload.data !== "string") {
         throw new Error(upload.msg || "Wallet image upload failed.");
@@ -71,10 +79,14 @@ export const createOrUpdateWallet = async (
     }
 
     const currencyCode = readTwoDecimalCurrencyCode({
-      currencyCode: parsed.data.currencyCode ?? "USD",
+      currencyCode: parsed.data.currencyCode,
     });
-    const walletRef = doc(collection(firestore, "wallets"));
+    const walletRef = doc(firestore, "wallets", uid + "_" + requestId);
     const newWallet = {
+      currencyOrigin: "created-v1",
+      openingBalanceMinorUnits: 0,
+      creationName: parsed.data.name,
+      creationImage: image,
       name: parsed.data.name,
       image,
       uid,
@@ -89,8 +101,21 @@ export const createOrUpdateWallet = async (
       transactionCount: 0,
       created: new Date(),
     };
-    await setDoc(walletRef, newWallet);
-    return { success: true, data: { ...newWallet, id: walletRef.id } };
+    const data = await runTransaction(firestore, async tx => {
+      const prior = await tx.get(walletRef);
+      if (auth.currentUser?.uid !== uid) throw new Error("Account changed. Reopen the wallet form.");
+      if (!prior.exists()) {
+        tx.set(walletRef, newWallet);
+        return newWallet;
+      }
+      const stored = prior.data();
+      if (stored.uid !== uid || stored.currencyOrigin !== "created-v1" ||
+          stored.creationName !== newWallet.name || stored.creationImage !== image ||
+          stored.currencyCode !== currencyCode)
+        throw new Error("This request already created a different wallet. Check your wallets before starting another.");
+      return stored;
+    });
+    return { success: true, data: { ...data, id: walletRef.id } };
   } catch (error) {
     const msg =
       error instanceof Error ? error.message : "Could not save this wallet.";

@@ -1,5 +1,5 @@
+import { trustedMoney, SUPPORTED_CURRENCY_CODES, readMoneyMinorUnits } from "./money";
 import type { Activity } from "./dashboard";
-import { SUPPORTED_CURRENCY_CODES, readMoneyMinorUnits } from "./money";
 import { utcDateKey } from "./reporting-date";
 
 // Parse decimal digits directly to keep the last cent even at the safe integer limit.
@@ -76,7 +76,7 @@ export function transactionCsv(uid: string, records: Activity[], range: ReturnTy
     if (minor <= 0) throw new Error("Invalid export amount.");
     const digits = String(minor).padStart(3, "0");
     const code = t.currencyCode ?? "";
-    const status = t.moneyVersion === 2 && SUPPORTED_CURRENCY_CODES.includes(code) ? "v2" : "unconfirmed";
+    const status = trustedMoney(t) && SUPPORTED_CURRENCY_CODES.includes(code) ? "v2" : "unconfirmed";
     lines.push([t.id, t.walletId, date.toISOString(), t.type, t.category ?? "", t.description ?? "",
       code, status, String(t.moneyVersion ?? "legacy"), String(minor),
       digits.slice(0, -2) + "." + digits.slice(-2)].map(csvCell).join(","));

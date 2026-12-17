@@ -1,5 +1,22 @@
 # Finote production roadmap
 
+## Release gates after local acceptance
+
+Production remains NO-GO. Require all of the following before pilot release.
+
+- Independent external financial and security review.
+- Historical currency and opening-balance evidence inventory.
+- Trusted production reconciliation and migration.
+- Coordinated client and Firestore security-rule rollout.
+- Trusted wallet lifecycle management with complete inventory and serialized mutations.
+- Backup and restoration rehearsal.
+- Private receipt and profile storage.
+- Credential restrictions and operational privacy controls.
+- Android release-build verification.
+- Explicit pilot release approval.
+
+See [local acceptance and containment decisions](phase-2f0-remediation.md). Production remains NO-GO.
+
 This roadmap is prioritized for a small real-user release while preserving the existing Expo/React Native stack. Phase 1 implementation has been approved and completed locally; it does not authorize production deployment, production-record changes, or a storage migration. Expo SDK 54 and unrelated runtime dependencies were not upgraded.
 
 ## P0 — Implemented locally; deployment review remains

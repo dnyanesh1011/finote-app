@@ -23,7 +23,7 @@ describe("versioned monetary values", () => {
     );
     expect(() =>
       readMoneyMinorUnits({
-        moneyVersion: 2,
+        moneyVersion: 2, currencyOrigin: "created-v1",
         amountMinorUnits: 1.5,
       })
     ).toThrow("Invalid amountMinorUnits in version 2 money record.");
@@ -79,7 +79,7 @@ describe("UTC reporting calendar", () => {
         type: "income",
         amount: 1.25,
         amountMinorUnits: 125,
-        moneyVersion: 2,
+        moneyVersion: 2, currencyOrigin: "created-v1",
         currencyCode: "INR",
         date: new Date("2024-02-29T23:59:59Z"),
         walletId: "wallet-a",
@@ -89,7 +89,7 @@ describe("UTC reporting calendar", () => {
         type: "expense",
         amount: 0.25,
         amountMinorUnits: 25,
-        moneyVersion: 2,
+        moneyVersion: 2, currencyOrigin: "created-v1",
         currencyCode: "INR",
         date: new Date("2024-03-01T00:00:00Z"),
         walletId: "wallet-a",
@@ -99,7 +99,7 @@ describe("UTC reporting calendar", () => {
         type: "income",
         amount: 2,
         amountMinorUnits: 200,
-        moneyVersion: 2,
+        moneyVersion: 2, currencyOrigin: "created-v1",
         currencyCode: "INR",
         date: new Date("2025-01-01T00:00:00Z"),
         walletId: "wallet-a",
@@ -138,7 +138,7 @@ describe("UTC reporting calendar", () => {
             date: new Date("2024-01-01T00:00:00Z"),
             walletId: "wallet-a",
             currencyCode: "USD",
-            moneyVersion: 2,
+            moneyVersion: 2, currencyOrigin: "created-v1",
             amountMinorUnits: 100,
           },
           {
@@ -147,7 +147,7 @@ describe("UTC reporting calendar", () => {
             date: new Date("2024-01-02T00:00:00Z"),
             walletId: "wallet-b",
             currencyCode: "INR",
-            moneyVersion: 2,
+            moneyVersion: 2, currencyOrigin: "created-v1",
             amountMinorUnits: 100,
           },
         ],

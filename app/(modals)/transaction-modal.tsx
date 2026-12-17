@@ -20,7 +20,7 @@ import {
 import { TransactionType } from "@/types"
 import { scale, verticalScale } from "@/utils/styling"
 import {
-  normalizeDecimalInput,
+  parseFinancialInput,
 } from "@/utils/money"
 import {
   formatUtcCalendarDate,
@@ -47,6 +47,7 @@ const TransactionModal = () => {
   const locale = usePreferences()?.locale
   const { user } = useAuth()
   const oldTransaction: any = useLocalSearchParams()
+  const [revision] = useState(() => Number(oldTransaction.revision))
   const [transaction, setTransactionData] = useState<TransactionType>({
     type: oldTransaction.type === "income" ? "income" : "expense",
     amount: 0,
@@ -57,6 +58,7 @@ const TransactionModal = () => {
     image: null,
   })
 
+  const [draft, setDraft] = useState(String(oldTransaction.amount ?? ""))
   const [loading, setLoading] = useState(false)
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [submissionId] = useState(createTransactionId)
@@ -95,14 +97,24 @@ const TransactionModal = () => {
     oldTransaction.walletId,
   ])
 
-  //onsublmit function
   const onSubmit = async () => {
     if (!submission.active()) return
-    const { type, amount, description, category, date, walletId, image } =
+    const { type, description, category, date, walletId, image } =
       transaction
+    let amount: number
+    try {
+      amount = parseFinancialInput(draft)
+    } catch (error) {
+      Alert.alert("Invalid amount", error instanceof Error ? error.message : "Check the amount.")
+      return
+    }
+    const selected = wallets.find(w => w.id === walletId)
+    if (walletId && (!selected || !walletCurrency(selected))) {
+      Alert.alert("Currency unconfirmed", "Review the wallet and its history before saving.")
+      return
+    }
     if (
       !type ||
-      !amount ||
       (type === "expense" && !category) ||
       !date ||
       !walletId
@@ -117,6 +129,7 @@ const TransactionModal = () => {
     let transactionData: TransactionType = {
       type,
       amount,
+      currencyCode: selected?.currencyCode,
       description,
       category,
       date: utcMidnightFromPickerDate(date as Date),
@@ -126,7 +139,10 @@ const TransactionModal = () => {
     }
 
     // include transaction id
-    if (oldTransaction?.id) transactionData.id = oldTransaction.id
+    if (oldTransaction?.id) {
+      transactionData.id = oldTransaction.id
+      transactionData.revision = revision
+    }
     if (!submission.begin()) return
     let saved = false
     setLoading(true)
@@ -162,7 +178,7 @@ const TransactionModal = () => {
     let saved = false
     setLoading(true)
     try {
-      const result = await deleteTransaction(oldTransaction.id)
+      const result = await deleteTransaction(oldTransaction.id, revision)
       saved = result.success
       if (!submission.active()) return
       if (saved) {
@@ -264,7 +280,7 @@ const TransactionModal = () => {
               selectedTextStyle={styles.dropDownSelectedText}
               iconStyle={styles.dropDownIcon}
               data={wallets?.map((wallet) => ({
-                label: hidden ? wallet.name : `${wallet?.name} (${amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" }, locale)})`,
+                label: !walletCurrency(wallet) ? wallet.name + " (currency unconfirmed)" : hidden ? wallet.name : `${wallet?.name} (${amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" }, locale)})`,
                 value: wallet?.id,
               }))}
               maxHeight={300}
@@ -364,14 +380,8 @@ const TransactionModal = () => {
             </Typo>
             <TextInputComponent
               keyboardType="decimal-pad"
-              value={transaction.amount?.toString()}
-              onChangeText={(value) => {
-                const amountText = normalizeDecimalInput(value)
-                setTransactionData({
-                  ...transaction,
-                  amount: Number(amountText),
-                })
-              }}
+              value={draft}
+              onChangeText={setDraft}
             />
           </View>
 
@@ -389,6 +399,7 @@ const TransactionModal = () => {
             </View>
             <TextInputComponent
               value={transaction.description}
+              maxLength={500}
               multiline
               containerStyle={styles.transactionDesc}
               onChangeText={(value) =>

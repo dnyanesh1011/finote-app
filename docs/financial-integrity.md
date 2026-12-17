@@ -1,5 +1,13 @@
 # Finote financial-integrity design
 
+H2 and H4 are approved local containments. Disable client hard deletion until trusted complete inventory and serialization are available. Preserve unverified history for review, exclude it from confirmed totals and block unsafe writes until trusted reconciliation. Never infer currency.
+
+See [local acceptance and containment decisions](phase-2f0-remediation.md). Production remains NO-GO.
+
+## Current local contract
+
+[Phase 2F.0-R remediation](phase-2f0-remediation.md) supersedes the historical write and approval behavior below. Local financial writes require explicit supported currency, confirmed v2 source documents and exact forward projections. Ordinary writes cannot promote legacy money. Require currencyOrigin and an expected transaction revision. Preserve revision-bound deletion tombstones and exact BigInt intermediates. Client wallet deletion is prohibited. New wallets start at zero with owner-scoped stable request IDs. Historical v2 alone supplies no currency evidence. Historical review is synthetic only. Production remains NO-GO.
+
 ## Objective and constraints
 
 Keep the existing user-facing capabilities—multiple wallets, income/expense transactions, editing, deletion, receipt uploads, recent activity, and weekly/monthly/yearly statistics—while ensuring that transaction records and wallet totals cannot disagree because of a partial Firestore write or overlapping updates.
@@ -150,7 +158,7 @@ The permanent tombstone is necessary to prevent identifier reuse after deletion;
 
 The read-only reconciler no longer supplies an implicit USD code for records without a stored `currencyCode`. It reports a null currency and enumerates unversioned wallets and transactions requiring owner confirmation. Integer minor-unit comparison may still reveal aggregate differences, but the report does not claim a currency until confirmed.
 
-The app's runtime `readCurrencyCode` legacy fallback remains USD for compatibility and is **not** proof of an account's historical currency. It remains a release blocker for any account with unconfirmed legacy records. Do not modify or interpret existing financial records based only on this fallback.
+Phase 1D retained a USD compatibility fallback. Phase 2F.0 removed the implicit assignment from mutations. Existing currency labels created under the old policy require independent confirmation.
 
 The offline planner at `scripts/plan-money-migration.mjs`:
 

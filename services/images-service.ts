@@ -4,10 +4,7 @@ const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
 const uploadPreset = "expense-tracker-image";
 const maxImageBytes = 10 * 1024 * 1024;
 const allowedFolders = new Set([
-  "transactions",
   "wallets",
-  "expense-tracker-users",
-  "users",
 ]);
 const mimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const extensionMimeTypes: Record<string, string> = {

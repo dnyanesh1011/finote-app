@@ -65,11 +65,13 @@ export type BackButtonProps = {
 };
 
 export type TransactionType = {
+  revision?: number;
   id?: string;
   type: string;
   amount: number;
   amountMinorUnits?: number;
   moneyVersion?: number;
+  currencyOrigin?: string;
   currencyCode?: string;
   category?: string;
   date: Date | Timestamp | string;
@@ -172,6 +174,7 @@ export type WalletType = {
   totalIncomeMinorUnits?: number;
   totalExpensesMinorUnits?: number;
   moneyVersion?: number;
+  currencyOrigin?: string;
   currencyCode?: string;
   image: any;
   uid?: string;

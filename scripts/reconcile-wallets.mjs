@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 
 const isRecord = (value) =>
@@ -30,9 +31,12 @@ const majorToMinor = (value) => {
   return Number.isSafeInteger(result) ? result : null;
 };
 
+const ceiling = 7036874417766399;
+const proven = r => r.moneyVersion === 2 && ["created-v1", "reviewed-v1"].includes(r.currencyOrigin);
+
 const readMinorUnits = (record, majorKey, minorKey) => {
   if (record.moneyVersion === 2) {
-    return Number.isSafeInteger(record[minorKey]) && record[minorKey] >= 0
+    return Number.isSafeInteger(record[minorKey]) && record[minorKey] >= 0 && record[minorKey] <= ceiling
       ? record[minorKey]
       : null;
   }
@@ -41,47 +45,13 @@ const readMinorUnits = (record, majorKey, minorKey) => {
     return null;
   }
   const minorUnits = value * 100;
-  return Number.isSafeInteger(minorUnits) ? minorUnits : null;
+  return Number.isSafeInteger(minorUnits) && minorUnits <= ceiling ? minorUnits : null;
 };
 
-const supportedCurrencies = new Set([
-  "USD",
-  "INR",
-  "EUR",
-  "GBP",
-  "CAD",
-  "AUD",
-  "NZD",
-  "CHF",
-  "SGD",
-  "AED",
-  "BDT",
-  "BRL",
-  "CNY",
-  "MXN",
-  "NOK",
-  "PKR",
-  "PLN",
-  "SAR",
-  "SEK",
-  "ZAR",
-]);
+const currencyDigits = createRequire(import.meta.url)("../utils/currency-codes.json");
 
-export const isSupportedCurrency = (value) => {
-  if (typeof value !== "string" || !supportedCurrencies.has(value)) {
-    return false;
-  }
-  try {
-    return (
-      new Intl.NumberFormat(value === "INR" ? "en-IN" : "en-US", {
-        style: "currency",
-        currency: value,
-      }).resolvedOptions().maximumFractionDigits === 2
-    );
-  } catch {
-    return false;
-  }
-};
+export const isSupportedCurrency = value =>
+  typeof value === "string" && currencyDigits[value] === 2;
 
 const currencyOf = ({ currencyCode }) =>
   isSupportedCurrency(currencyCode) ? currencyCode : null;
@@ -106,6 +76,8 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
   }
 
   const issues = [];
+  let schemaValid = true;
+  let monetaryRepresentationValid = true;
   const reportableWallets = [];
   const walletsById = new Map();
   const totalsByWallet = new Map();
@@ -163,7 +135,7 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
     ) {
       invalidFields.push("money_version");
     }
-    if (wallet.moneyVersion !== 2) {
+    if (!proven(wallet) || !currencyCode) {
       walletsRequiringCurrencyConfirmation.add(walletId);
       currencyConfirmations.push({
         recordType: "wallet",
@@ -193,6 +165,10 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
         invalidFields.push("compatibility_totals");
       }
     }
+    if (invalidFields.some(k => ["owner", "currency", "money_version", "transaction_count"].includes(k)))
+      schemaValid = false;
+    if (invalidFields.some(k => ["financial_totals", "compatibility_totals"].includes(k)))
+      monetaryRepresentationValid = false;
     if (invalidFields.length) {
       addIssue("invalid_wallet_record", walletId, walletId);
     }
@@ -206,7 +182,7 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
     if (
       (hasMajor || hasMinor) &&
       (!Number.isSafeInteger(openingBalanceMinorUnits) ||
-        openingBalanceMinorUnits < 0 ||
+        openingBalanceMinorUnits < 0 || openingBalanceMinorUnits > ceiling ||
         (hasMajor && majorAsMinor !== openingBalanceMinorUnits))
     ) {
       openingBalanceMinorUnits = null;
@@ -269,7 +245,7 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
     const hasCurrencyCode =
       transaction.currencyCode !== undefined &&
       transaction.currencyCode !== null;
-    if (transaction.moneyVersion !== 2) {
+    if (!proven(transaction) || !currencyCode) {
       if (walletId) {
         walletsRequiringCurrencyConfirmation.add(walletId);
       }
@@ -284,6 +260,13 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
       "amount",
       "amountMinorUnits"
     );
+    if (amountMinorUnits === null || amountMinorUnits <= 0 ||
+        (transaction.moneyVersion === 2 && transaction.amount !== amountMinorUnits / 100))
+      monetaryRepresentationValid = false;
+    if (!transactionId || !walletId || !uid || !isValidDate(transaction.date) ||
+        !["income", "expense"].includes(transaction.type) ||
+        (transaction.moneyVersion !== undefined && ![1, 2].includes(transaction.moneyVersion)) ||
+        (!currencyCode && (hasCurrencyCode || transaction.moneyVersion === 2))) schemaValid = false;
     if (
       !transactionId ||
       !walletId ||
@@ -325,6 +308,7 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
       continue;
     }
     if (wallet.currencyCode !== currencyCode) {
+      walletsRequiringCurrencyConfirmation.add(walletId);
       addIssue("transaction_currency_mismatch", transactionId, walletId);
       continue;
     }
@@ -334,7 +318,8 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
         ? "transactionIncomeMinorUnits"
         : "transactionExpenseMinorUnits";
     const total = wallet[field] + amountMinorUnits;
-    if (!Number.isSafeInteger(total)) {
+    if (!Number.isSafeInteger(total) || total > ceiling) {
+      monetaryRepresentationValid = false;
       addIssue("transaction_total_overflow", transactionId, walletId);
       continue;
     }
@@ -342,9 +327,16 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
     wallet.transactionCount += 1;
   }
 
+  const walletsWithIssues = new Set(issues.map(i => i.walletId));
   const walletReports = reportableWallets
     .map((wallet) => {
       const differences = [];
+      const known = wallet.openingBalanceMinorUnits !== null;
+      const expected = known ? BigInt(wallet.openingBalanceMinorUnits) +
+        BigInt(wallet.transactionIncomeMinorUnits) - BigInt(wallet.transactionExpenseMinorUnits) : null;
+      const inRange = known && expected >= 0n && expected <= BigInt(ceiling);
+      const currencyConfirmed = !walletsRequiringCurrencyConfirmation.has(wallet.walletId);
+
       if (wallet.invalidFields.length) {
         differences.push("stored_wallet_invalid");
       } else {
@@ -360,18 +352,10 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
         ) {
           differences.push("transaction_count_mismatch");
         }
-        if (wallet.openingBalanceMinorUnits !== null) {
-          const expectedBalance =
-            wallet.openingBalanceMinorUnits +
-            wallet.transactionIncomeMinorUnits -
-            wallet.transactionExpenseMinorUnits;
-          if (!Number.isSafeInteger(expectedBalance)) {
-            differences.push("expected_balance_overflow");
-          } else if (wallet.amountMinorUnits !== expectedBalance) {
-            differences.push("balance_mismatch");
-          }
-        }
+        if (known && !inRange) differences.push("expected_balance_overflow");
+        else if (known && BigInt(wallet.amountMinorUnits) !== expected) differences.push("balance_mismatch");
       }
+      const ledgerMatches = differences.length === 0 && !walletsWithIssues.has(wallet.walletId);
       return {
         walletId: wallet.walletId,
         currencyCode: wallet.currencyCode,
@@ -385,19 +369,11 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
         openingBalanceKnown: wallet.openingBalanceMinorUnits !== null,
         openingBalanceMinorUnits: wallet.openingBalanceMinorUnits,
         storedBalanceMinorUnits: wallet.amountMinorUnits,
-        balanceDifferenceMinorUnits:
-          wallet.openingBalanceMinorUnits !== null &&
-          wallet.amountMinorUnits !== null &&
-          Number.isSafeInteger(
-            wallet.openingBalanceMinorUnits +
-              wallet.transactionIncomeMinorUnits -
-              wallet.transactionExpenseMinorUnits
-          )
-            ? wallet.amountMinorUnits -
-              (wallet.openingBalanceMinorUnits +
-                wallet.transactionIncomeMinorUnits -
-                wallet.transactionExpenseMinorUnits)
-            : null,
+        balanceDifferenceMinorUnits: inRange && wallet.amountMinorUnits !== null
+          ? Number(BigInt(wallet.amountMinorUnits) - expected) : null,
+        currencyConfirmed,
+        ledgerMatches,
+        balanceVerification: !known ? "opening_required" : ledgerMatches ? "matched" : "review_required",
         storedTransactionCount: wallet.storedTransactionCount,
         transactionCountKnown: wallet.storedTransactionCount !== null,
         transactionCountMismatch:
@@ -405,7 +381,7 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
             ? null
             : wallet.storedTransactionCount !== wallet.transactionCount,
         differences,
-        consistent: differences.length === 0,
+        consistent: ledgerMatches && known && currencyConfirmed,
       };
     })
     .sort((left, right) => compareText(left.walletId, right.walletId));
@@ -414,6 +390,14 @@ export const reconcileWalletData = ({ wallets, transactions }) => {
   currencyConfirmations.sort(compareByStableKeys);
   return {
     reportVersion: 3,
+    schemaValid: schemaValid && !issues.some(i => ["invalid_wallet_id", "duplicate_wallet_id", "duplicate_transaction_id",
+      "invalid_transaction_record", "transaction_owner_mismatch", "transaction_wallet_missing"].includes(i.type) ||
+      (i.type === "invalid_wallet_record" && i.walletId === null)),
+    monetaryRepresentationValid: monetaryRepresentationValid && !issues.some(i => i.type === "invalid_opening_balance"),
+    currencyConfirmed: !currencyConfirmations.length && !issues.some(i => i.type.includes("currency")) &&
+      walletReports.every(w => w.currencyCode !== null),
+    openingEvidenceComplete: walletReports.every(w => w.openingBalanceKnown),
+    ledgerMatches: !issues.length && walletReports.every(w => w.ledgerMatches),
     readOnly: true,
     reportingUnit: "integer minor units",
     wallets: walletReports,

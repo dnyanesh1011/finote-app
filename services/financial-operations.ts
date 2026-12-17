@@ -14,11 +14,13 @@ import { ResponseType, TransactionType } from "@/types";
 import {
   isCloudinarySecureUrl,
   majorToMinorUnits,
+  MAX_PROJECTED_MINOR,
+  trustedMoney,
   minorUnitsToMajor,
   readTwoDecimalCurrencyCode,
   readMoneyMinorUnits,
 } from "@/utils/money";
-import { uploadFileToCloudinary } from "./images-service";
+
 
 const walletIdSchema = z
   .string()
@@ -87,7 +89,8 @@ export const transactionInputSchema = z
     currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
     category: z.union([z.literal(""), expenseCategorySchema]).optional(),
     date: dateSchema,
-    description: z.string().max(500).optional(),
+    description: z.string().refine(text => Array.from(text).length <= 500, "Use at most 500 characters.").optional(),
+    revision: z.number().int().safe().nonnegative().optional(),
     image: imageSchema.optional(),
     uid: z.string().trim().min(1).optional(),
     walletId: walletIdSchema,
@@ -98,7 +101,19 @@ export const transactionInputSchema = z
       Boolean(transaction.category),
     { message: "Choose an expense category.", path: ["category"] }
   );
-const storedTransactionSchema = transactionInputSchema.passthrough();
+// Metadata is replaceable. Never let damaged descriptive fields prevent a safe reversal.
+const storedTransactionSchema = z.object({
+  uid: z.string().min(1), walletId: walletIdSchema, type: z.enum(["income", "expense"]),
+  amount: z.number().positive().finite(), amountMinorUnits: z.number().int().safe().positive(),
+  moneyVersion: z.literal(2), currencyCode: z.string(), currencyOrigin: z.string(),
+  revision: z.number().int().safe().nonnegative().default(0),
+});
+type StoredTransaction = z.infer<typeof storedTransactionSchema>;
+
+function requireRevision(stored: StoredTransaction, expected?: number) {
+  if (expected !== stored.revision)
+    throw new Error("Transaction changed. Close this form, reopen the latest entry and review before retrying.");
+}
 
 const walletSnapshotSchema = z
   .object({
@@ -113,6 +128,7 @@ const walletSnapshotSchema = z
     totalExpensesMinorUnits: z.number().int().safe().optional(),
     transactionCount: z.number().int().safe().nonnegative().optional(),
     deleting: z.boolean().optional(),
+    currencyOrigin: z.string().optional(),
   })
   .passthrough();
 
@@ -161,12 +177,11 @@ const validateWallet = (
     "totalExpensesMinorUnits"
   );
   const currencyCode = readTwoDecimalCurrencyCode(parsed.data);
-  if (
-    parsed.data.moneyVersion === 2 &&
-    (parsed.data.amount !== minorUnitsToMajor(amount) ||
+  if (!trustedMoney(parsed.data) || Math.max(amount, totalIncome, totalExpenses) > MAX_PROJECTED_MINOR)
+    throw new Error("Wallet reconciliation required. Review the currency, totals and history.");
+  if (parsed.data.amount !== minorUnitsToMajor(amount) ||
       parsed.data.totalIncome !== minorUnitsToMajor(totalIncome) ||
-      parsed.data.totalExpenses !== minorUnitsToMajor(totalExpenses))
-  ) {
+      parsed.data.totalExpenses !== minorUnitsToMajor(totalExpenses)) {
     throw new Error("Wallet compatibility totals do not match its version 2 amounts.");
   }
   if (amount < 0 || totalIncome < 0 || totalExpenses < 0) {
@@ -184,9 +199,16 @@ const validateWallet = (
   };
 };
 
-// Keep monetary storage in existing major units; integer minor units avoid
-// floating-point drift while applying wallet deltas.
+// Only integer minor units participate in financial deltas.
 type WalletState = ReturnType<typeof validateWallet>;
+
+// The reversed intermediate can exceed 2^53 even when both endpoints are valid.
+function applyEffect(current: number, before = 0, after = 0) {
+  const exact = BigInt(current) - BigInt(before) + BigInt(after);
+  if (exact > BigInt(MAX_PROJECTED_MINOR) || exact < -BigInt(MAX_PROJECTED_MINOR))
+    throw new Error("Wallet totals exceed the supported projection range.");
+  return Number(exact);
+}
 
 const transactionEffect = (transaction: {
   type: "income" | "expense";
@@ -211,13 +233,16 @@ const assertWalletOwner = (transaction: { uid?: string }, uid: string) => {
 const parseStoredTransaction = (
   data: Record<string, unknown>,
   id: string
-): ValidTransactionInput => {
+): StoredTransaction => {
   const parsed = storedTransactionSchema.safeParse({ ...data, id });
   if (!parsed.success) {
     throw new Error(
       "This transaction has invalid stored data and cannot be changed safely."
     );
   }
+  if (!trustedMoney(parsed.data) || parsed.data.walletId !== data.walletId || !parsed.data.currencyCode ||
+      parsed.data.amountMinorUnits !== majorToMinorUnits(parsed.data.amount))
+    throw new Error("Transaction reconciliation required. Review its currency and amount.");
   return parsed.data;
 };
 
@@ -226,6 +251,8 @@ const formatError = (error: unknown): string => {
     return error.issues[0]?.message ?? "Invalid transaction.";
   }
   if (error instanceof Error) {
+    if ("code" in error && ["unavailable", "deadline-exceeded", "aborted", "cancelled", "unknown"].includes(String(error.code)))
+      return "Save status unknown. Reconnect and check wallet history before retrying.";
     if ("code" in error && error.code === "permission-denied") {
       return "You do not have permission to complete this financial change.";
     }
@@ -309,6 +336,8 @@ export const runFinancialTransaction = async <T>(
                 "totalIncomeMinorUnits",
                 "totalExpensesMinorUnits",
                 "moneyVersion",
+                "currencyOrigin",
+                "revision",
                 "currencyCode",
                 "transactionCount",
                 "lastFinancialMutationId",
@@ -320,6 +349,8 @@ export const runFinancialTransaction = async <T>(
                 "amount",
                 "amountMinorUnits",
                 "moneyVersion",
+                "currencyOrigin",
+                "revision",
                 "currencyCode",
               ];
           const beforeState = JSON.stringify(
@@ -363,7 +394,25 @@ export const runFinancialOperation = async (
       throw new Error("Transaction owner does not match the signed-in user.");
     }
 
+    const inputAmountMinorUnits = majorToMinorUnits(input.amount);
+    if ((input.moneyVersion !== undefined && input.moneyVersion !== 2) ||
+        (input.amountMinorUnits !== undefined && input.amountMinorUnits !== inputAmountMinorUnits) ||
+        inputAmountMinorUnits > MAX_PROJECTED_MINOR)
+      throw new Error("Unsupported or inconsistent monetary representation.");
+    const verifyReplay = (prior: Record<string, unknown>) => {
+      readTwoDecimalCurrencyCode(prior);
+      if (prior.uid !== uid || !trustedMoney(prior as StoredTransaction) ||
+          (prior.image ?? null) !== (input.image ?? null) || prior.walletId !== input.walletId ||
+          prior.type !== input.type || prior.amountMinorUnits !== inputAmountMinorUnits ||
+          prior.amount !== input.amount ||
+          (input.currencyCode && prior.currencyCode !== input.currencyCode) ||
+          prior.category !== (input.category || "") || prior.description !== (input.description || "") ||
+          !(prior.date instanceof Timestamp) || prior.date.toMillis() !== getDate(input.date).getTime())
+        throw new Error("Submission already used. Check the original transaction before starting another.");
+    };
     const editing = Boolean(input.id);
+    if (!editing && input.revision !== undefined && input.revision !== 0)
+      throw new Error("New transactions must start at revision zero.");
     const transactionId = input.id ?? options.submissionId;
     if (!transactionId) {
       throw new Error("Transaction submission identifier is missing.");
@@ -388,9 +437,7 @@ export const runFinancialOperation = async (
       const priorSubmission = await getDoc(transactionRef);
       if (priorSubmission.exists()) {
         const priorData = priorSubmission.data();
-        if (priorData.uid !== uid) {
-          throw new Error("Transaction submission identifier is already in use.");
-        }
+        verifyReplay(priorData);
         return { success: true, data: { ...priorData, id: transactionId } };
       }
     }
@@ -413,7 +460,6 @@ export const runFinancialOperation = async (
       throw new Error("Receipt upload is not available. No financial data was changed.");
     }
 
-    const inputAmountMinorUnits = majorToMinorUnits(input.amount);
     const normalized = {
       type: input.type,
       amount: minorUnitsToMajor(inputAmountMinorUnits),
@@ -445,22 +491,22 @@ export const runFinancialOperation = async (
       }
       if (!editing && existingSnapshot.exists()) {
         const priorData = existingSnapshot.data();
-        if (priorData.uid !== uid) {
-          throw new Error("Transaction submission identifier is already in use.");
-        }
+        verifyReplay(priorData);
         return {
           transaction: { ...priorData, id: transactionId },
           deduplicated: true,
         };
       }
 
-      let existing: ValidTransactionInput | undefined;
+      let existing: StoredTransaction | undefined;
       if (editing && existingSnapshot.exists()) {
         existing = parseStoredTransaction(
           existingSnapshot.data(),
           transactionId
         );
         assertWalletOwner(existing, uid);
+        requireRevision(existing, input.revision);
+        if (existing.revision >= Number.MAX_SAFE_INTEGER) throw new Error("Transaction revision exhausted.");
       }
 
       const walletIds = Array.from(
@@ -490,38 +536,39 @@ export const runFinancialOperation = async (
       if (currencyCode !== destinationWallet.currencyCode) {
         throw new Error("Transaction currency must match the selected wallet.");
       }
-      if (existing && readTwoDecimalCurrencyCode(existing) !== currencyCode) {
+      if (existing && (readTwoDecimalCurrencyCode(existing) !== currencyCode ||
+          walletStates.get(existing.walletId)!.currencyCode !== currencyCode)) {
         throw new Error("Changing a transaction's currency is not supported.");
       }
       const normalizedTransaction = {
         ...normalized,
+        revision: existing ? existing.revision + 1 : 0,
+        currencyOrigin: existing?.currencyOrigin ?? "created-v1",
         currencyCode,
       };
       const newEffect = transactionEffect(normalizedTransaction);
       const financialChanged =
         !existing ||
-        existing.moneyVersion !== 2 ||
         existing.walletId !== normalized.walletId ||
         existing.type !== normalized.type ||
         readMoneyMinorUnits(existing) !== inputAmountMinorUnits;
 
+      if (!financialChanged && existing) {
+        const prior = existingSnapshot.data()!;
+        if (prior.description === normalized.description && prior.category === normalized.category &&
+            prior.image === normalized.image && prior.date instanceof Timestamp && prior.date.isEqual(normalized.date))
+          return { transaction: { ...prior, id: transactionId }, deduplicated: true };
+      }
       if (financialChanged) {
         for (const walletId of walletIds) {
           const wallet = walletStates.get(walletId)!;
           const reversesOld = existing?.walletId === walletId;
           const appliesNew = normalized.walletId === walletId;
-          const amount =
-            wallet.amount -
-            (reversesOld ? oldEffect!.amount : 0) +
-            (appliesNew ? newEffect.amount : 0);
-          const totalIncome =
-            wallet.totalIncome -
-            (reversesOld ? oldEffect!.income : 0) +
-            (appliesNew ? newEffect.income : 0);
-          const totalExpenses =
-            wallet.totalExpenses -
-            (reversesOld ? oldEffect!.expenses : 0) +
-            (appliesNew ? newEffect.expenses : 0);
+          const before = reversesOld ? oldEffect : undefined;
+          const after = appliesNew ? newEffect : undefined;
+          const amount = applyEffect(wallet.amount, before?.amount, after?.amount);
+          const totalIncome = applyEffect(wallet.totalIncome, before?.income, after?.income);
+          const totalExpenses = applyEffect(wallet.totalExpenses, before?.expenses, after?.expenses);
           const transactionCount =
             wallet.data.transactionCount === undefined
               ? undefined
@@ -586,7 +633,7 @@ export const runFinancialOperation = async (
       );
       return {
         success: false,
-        msg: `${msg} The financial data was not changed; the uploaded receipt may require cleanup.`,
+        msg: `${msg} Check history before retrying. The uploaded receipt may require cleanup.`,
         data: { orphanedUpload: true },
       };
     }
@@ -597,7 +644,8 @@ export const runFinancialOperation = async (
 export const runFinancialDeletion = async (
   db: Firestore,
   uid: string,
-  transactionId: string
+  transactionId: string,
+  expectedRevision: number
 ): Promise<ResponseType> => {
   try {
     if (!uid) throw new Error("Sign in before deleting a transaction.");
@@ -625,6 +673,7 @@ export const runFinancialDeletion = async (
         transactionId
       );
       assertWalletOwner(transaction, uid);
+      requireRevision(transaction, expectedRevision);
 
       const walletRef = doc(db, "wallets", transaction.walletId);
       const walletSnapshot = await firestoreTransaction.get(walletRef);
@@ -640,10 +689,11 @@ export const runFinancialDeletion = async (
         walletSnapshot.exists() ? walletSnapshot.data() : undefined,
         uid
       );
+      if (transaction.currencyCode !== wallet.currencyCode) throw new Error("Transaction currency does not match its wallet.");
       const effect = transactionEffect(transaction);
-      const amount = wallet.amount - effect.amount;
-      const totalIncome = wallet.totalIncome - effect.income;
-      const totalExpenses = wallet.totalExpenses - effect.expenses;
+      const amount = applyEffect(wallet.amount, effect.amount);
+      const totalIncome = applyEffect(wallet.totalIncome, effect.income);
+      const totalExpenses = applyEffect(wallet.totalExpenses, effect.expenses);
       const transactionCount =
         wallet.data.transactionCount === undefined
           ? undefined
@@ -674,7 +724,7 @@ export const runFinancialDeletion = async (
         ...(transactionCount !== undefined ? { transactionCount } : {}),
         lastFinancialMutationId: transactionId,
       });
-      firestoreTransaction.set(tombstoneRef, { uid });
+      firestoreTransaction.set(tombstoneRef, { uid, revision: transaction.revision });
       firestoreTransaction.delete(transactionRef);
     };
     await runFinancialTransaction(db, deleteTransaction);
@@ -684,8 +734,6 @@ export const runFinancialDeletion = async (
   }
 };
 
-export const uploadTransactionImage: UploadImage = (image, folderName) =>
-  uploadFileToCloudinary(image, folderName);
-
-export const isValidWalletId = (value: string): boolean =>
-  walletIdSchema.safeParse(value).success;
+export const uploadTransactionImage: UploadImage = async () => ({
+  success: false, msg: "Private receipt storage is unavailable. Remove the attachment to continue.",
+});

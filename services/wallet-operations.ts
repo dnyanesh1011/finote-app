@@ -45,7 +45,7 @@ export const runWalletDeletion = async (
       if (wallet.transactionCount !== 0) {
         throw new Error("This wallet contains transactions and cannot be deleted.");
       }
-      transaction.delete(walletRef);
+      throw new Error("Wallet deletion is disabled pending trusted history verification.");
     });
     return { success: true };
   } catch (error) {

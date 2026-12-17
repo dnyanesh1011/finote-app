@@ -89,12 +89,15 @@ describe("read-only wallet reconciliation", () => {
     });
 
     expect(report).toMatchObject({
-      consistent: true,
+      consistent: false,
+      schemaValid: true, monetaryRepresentationValid: true, ledgerMatches: true,
+      currencyConfirmed: false, openingEvidenceComplete: false,
       wallets: [
         {
           currencyCode: "INR",
           transactionExpenseMinorUnits: 125,
           openingBalanceKnown: false,
+          balanceVerification: "opening_required",
           balanceDifferenceMinorUnits: null,
           differences: [],
         },
@@ -248,4 +251,31 @@ describe("read-only wallet reconciliation", () => {
       "Input must contain wallets and transactions arrays."
     );
   });
+});
+
+it("compares complete balances exactly even when opening plus income exceeds safe integer range", () => {
+  const n = 5000000000000000;
+  const base = { uid: "owner", moneyVersion: 2, currencyCode: "USD", currencyOrigin: "reviewed-v1" };
+  for (const delta of [0, 1]) {
+    const result = reconcileWalletData({ wallets: [{ ...base, id: "w", openingBalanceMinorUnits: n + 1,
+      amountMinorUnits: n + delta, amount: (n + delta) / 100, totalIncomeMinorUnits: n, totalIncome: n / 100,
+      totalExpensesMinorUnits: n, totalExpenses: n / 100, transactionCount: 2 }],
+      transactions: ["income", "expense"].map(type => ({ ...base, id: type, type, date: "2026-01-01",
+        amount: n / 100, amountMinorUnits: n, walletId: "w" })) });
+    expect(result.consistent).toBe(delta === 1);
+    expect(result.wallets[0].balanceDifferenceMinorUnits).toBe(delta - 1);
+  }
+});
+
+it("separates a verified schema and currency from an unverifiable opening", () => {
+  const verified = { uid: "u", moneyVersion: 2, currencyCode: "USD", currencyOrigin: "reviewed-v1" };
+  const report = reconcileWalletData({
+    wallets: [{ ...verified, id: "w", amount: 999, amountMinorUnits: 99900, totalIncome: 5,
+      totalIncomeMinorUnits: 500, totalExpenses: 0, totalExpensesMinorUnits: 0, transactionCount: 1 }],
+    transactions: [{ ...verified, id: "r", walletId: "w", type: "income", amount: 5,
+      amountMinorUnits: 500, date: "2026-01-01" }],
+  });
+  expect(report).toMatchObject({ schemaValid: true, monetaryRepresentationValid: true, currencyConfirmed: true,
+    openingEvidenceComplete: false, ledgerMatches: true, consistent: false });
+  expect(report.wallets[0].balanceVerification).toBe("opening_required");
 });

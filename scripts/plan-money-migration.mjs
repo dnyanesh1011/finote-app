@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { isSupportedCurrency, reconcileWalletData } from "./reconcile-wallets.mjs";
 
-const plannerVersion = 1;
+const plannerVersion = 2;
 const isRecord = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -135,7 +135,7 @@ const legacyAmountToMinor = (value, positive) => {
     return null;
   }
   const minorUnits = value * 100;
-  return Number.isSafeInteger(minorUnits) ? minorUnits : null;
+  return Number.isSafeInteger(minorUnits) && minorUnits <= 7036874417766399 ? minorUnits : null;
 };
 
 const validV2Money = (record, amountKeys) =>
@@ -156,7 +156,7 @@ const sortRecords = (records) =>
 
 const validateApprovals = (approvals, wallets, addIssue) => {
   if (approvals === undefined || approvals === null) return new Map();
-  if (!isRecord(approvals) || approvals.version !== 1 || !isRecord(approvals.wallets)) {
+  if (!isRecord(approvals) || approvals.version !== 2 || !isRecord(approvals.wallets)) {
     addIssue("invalid_currency_approvals");
     return new Map();
   }
@@ -181,10 +181,12 @@ const validateApprovals = (approvals, wallets, addIssue) => {
       "approvedAt",
       "approvalReference",
       "overrideStoredCurrency",
+      "transactionCurrencies",
     ]);
     if (
       !isRecord(entry) ||
       Object.keys(entry).some((key) => !allowedKeys.has(key)) ||
+      !isRecord(entry.transactionCurrencies) ||
       !validId(entry.ownerUid) ||
       entry.ownerUid !== wallet.uid ||
       !isSupportedCurrency(entry.currencyCode) ||
@@ -205,6 +207,11 @@ const validateApprovals = (approvals, wallets, addIssue) => {
 
 const summarizeReconciliation = (reconciliation) => ({
   consistent: reconciliation.consistent,
+  schemaValid: reconciliation.schemaValid,
+  monetaryRepresentationValid: reconciliation.monetaryRepresentationValid,
+  currencyConfirmed: reconciliation.currencyConfirmed,
+  openingEvidenceComplete: reconciliation.openingEvidenceComplete,
+  ledgerMatches: reconciliation.ledgerMatches,
   walletCount: reconciliation.wallets.length,
   issueCount: reconciliation.issues.length,
   issues: reconciliation.issues,
@@ -222,11 +229,16 @@ const hasFinancialDiscrepancies = (reconciliation) =>
   reconciliation.wallets.some((wallet) => wallet.differences.length > 0);
 
 export const createMoneyMigrationPlan = ({
-  source,
-  approvals,
-  backupVerification,
+  sourceText, backupText, approvals, ...detached
 }) => {
+  const copy = value => typeof value === "string" || value instanceof Uint8Array ? Buffer.from(value) : Buffer.alloc(0);
+  const bytes = copy(sourceText);
+  const backup = copy(backupText);
+  const backupVerification = verifyBackupPair(bytes, backup);
+  const source = parseExport(bytes).data;
   const blockingIssues = [];
+  if (hasOwn(detached, "source") || hasOwn(detached, "backupVerification"))
+    blockingIssues.push({ type: "detached_verification_forbidden" });
   const currencyConfirmationsRequired = [];
   const addIssue = (type, recordId = null, walletId = null) =>
     blockingIssues.push({ type, recordId, walletId });
@@ -260,12 +272,24 @@ export const createMoneyMigrationPlan = ({
     if (walletsById.has(wallet.id)) duplicatedWalletIds.add(wallet.id);
     walletsById.set(wallet.id, wallet);
   }
+  if (approvals && (!backupVerification?.sourceSha256 || approvals.sourceSha256 !== backupVerification.sourceSha256))
+    addIssue("approval_snapshot_mismatch");
   const approvedCurrencies = validateApprovals(
     approvals,
     source.wallets,
     addIssue
   );
+  const unknownOpenings = new Set(sourceReconciliation.wallets.filter(w => !w.openingBalanceKnown).map(w => w.walletId));
+  for (const walletId of unknownOpenings) addIssue("verified_opening_required", walletId, walletId);
+  const versionedRows = new Set(source.transactions.filter(t => t?.moneyVersion === 2).map(t => t.id));
+  for (const item of sourceReconciliation.currencyConfirmations) {
+    const versioned = item.recordType === "wallet" ? walletsById.get(item.recordId)?.moneyVersion === 2 :
+      versionedRows.has(item.recordId);
+    if (versioned) addIssue("v2_provenance_review_required", item.recordId, item.walletId);
+  }
+  const approvedRows = new Map();
   for (const [walletId, approval] of approvedCurrencies) {
+    approvedRows.set(walletId, new Set(Object.keys(approval.transactionCurrencies)));
     const wallet = walletsById.get(walletId);
     if (
       wallet?.moneyVersion === 2 &&
@@ -353,14 +377,14 @@ export const createMoneyMigrationPlan = ({
     }
     if (
       wallet.currencyCode != null &&
-      !isSupportedCurrency(wallet.currencyCode) &&
-      !approval?.overrideStoredCurrency
+      !isSupportedCurrency(wallet.currencyCode)
     ) {
       addIssue("unsupported_stored_wallet_currency", wallet.id, wallet.id);
     }
   }
 
   const transactionIds = new Set();
+  const storedCurrencies = new Map();
   for (const transaction of source.transactions) {
     if (!isRecord(transaction)) {
       addIssue("invalid_transaction_record");
@@ -404,6 +428,12 @@ export const createMoneyMigrationPlan = ({
       addIssue("legacy_transaction_has_v2_fields", transactionId, walletId);
     }
 
+    if (transaction.currencyCode != null) {
+      const previous = storedCurrencies.get(walletId) ?? wallet.currencyCode;
+      if (previous != null && previous !== transaction.currencyCode)
+        addIssue("conflicting_stored_currencies", transactionId, walletId);
+      storedCurrencies.set(walletId, transaction.currencyCode);
+    }
     if (transaction.moneyVersion === 2) {
       if (
         !validV2Money(transaction, [["amount", "amountMinorUnits", true]]) ||
@@ -415,7 +445,8 @@ export const createMoneyMigrationPlan = ({
     }
 
     const approval = approvedCurrencies.get(walletId);
-    if (!approval) {
+    if (!approval || !approvedRows.get(walletId).delete(transactionId) ||
+        approval.transactionCurrencies[transactionId] !== approval.currencyCode) {
       currencyConfirmationsRequired.push({
         recordType: "transaction",
         recordId: transactionId,
@@ -446,14 +477,14 @@ export const createMoneyMigrationPlan = ({
     }
     if (
       transaction.currencyCode != null &&
-      !isSupportedCurrency(transaction.currencyCode) &&
-      !approval?.overrideStoredCurrency
+      !isSupportedCurrency(transaction.currencyCode)
     ) {
       addIssue("unsupported_stored_transaction_currency", transactionId, walletId);
     }
   }
 
   for (const walletId of approvedCurrencies.keys()) {
+    if (approvedRows.get(walletId).size) addIssue("unknown_transaction_approval", walletId, walletId);
     if (duplicatedWalletIds.has(walletId)) {
       addIssue("approval_targets_ambiguous_wallet", walletId, walletId);
     }
@@ -482,22 +513,21 @@ export const createMoneyMigrationPlan = ({
         totalIncomeMinorUnits: legacyAmountToMinor(wallet.totalIncome, false),
         totalExpensesMinorUnits: legacyAmountToMinor(wallet.totalExpenses, false),
         moneyVersion: 2,
+        currencyOrigin: "reviewed-v1",
         currencyCode: approval.currencyCode,
       };
     });
-    const migratedWalletsById = new Map(
-      migratedWallets.map((wallet) => [wallet.id, wallet])
-    );
     const migratedTransactions = source.transactions.map((transaction) => {
       if (transaction.moneyVersion === 2) return { ...transaction };
-      const wallet = migratedWalletsById.get(transaction.walletId);
       const approval = approvedCurrencies.get(transaction.walletId);
       return {
         ...transaction,
+        revision: 0,
         amountMinorUnits: legacyAmountToMinor(transaction.amount, true),
         moneyVersion: 2,
+        currencyOrigin: "reviewed-v1",
         currencyCode:
-          approval?.currencyCode ?? wallet?.currencyCode ?? transaction.currencyCode,
+          approval.transactionCurrencies[transaction.id],
       };
     });
 
@@ -574,14 +604,10 @@ const main = async () => {
   const approvalText = options["--approvals"]
     ? await readFile(options["--approvals"], "utf8")
     : undefined;
-  const source = parseExport(sourceText);
   let approvals;
   if (approvalText !== undefined) approvals = JSON.parse(approvalText);
-  const backupVerification = verifyBackupPair(sourceText, backupText);
   const { report, migratedData } = createMoneyMigrationPlan({
-    source: source.data,
-    approvals,
-    backupVerification,
+    sourceText, backupText, approvals,
   });
   const reportText = `${JSON.stringify(report, null, 2)}\n`;
   if (options["--report"]) await writeNewFile(options["--report"], reportText);

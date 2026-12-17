@@ -3,7 +3,7 @@ import { fixtures } from "../dev/dashboard-fixtures";
 import { activityRows, editParams, walletSummary } from "../utils/dashboard";
 
 const wallet = {
-  name: "Wallet", image: null, moneyVersion: 2, currencyCode: "INR",
+  name: "Wallet", image: null, moneyVersion: 2, currencyOrigin: "created-v1", currencyCode: "INR",
   amountMinorUnits: 1234, totalIncomeMinorUnits: 1240, totalExpensesMinorUnits: 6,
 };
 
@@ -45,4 +45,12 @@ it("groups by UTC, preserves edit fields and leaves unknown currency unassigned"
   expect(editParams(rows[1])).toMatchObject({ id: items[1].id, amount: "123.45",
     walletId: "wallet", type: "expense", category: "rent", date: "2026-12-16T00:00:00.000Z" });
   expect(editParams(rows[2])).toBeNull();
+});
+
+it("quarantines a previously defaulted v2 USD label and preserves revision evidence for verified rows", () => {
+  expect(walletSummary([{ ...wallet, currencyCode: "USD", currencyOrigin: undefined }])).toEqual({ totals: [], excluded: 1 });
+  const [row] = fixtures(1);
+  const [old, current] = activityRows([{ ...row, currencyOrigin: undefined }, { ...row, revision: 7 }]);
+  expect(old.currency).toBeNull();
+  expect(editParams(current)?.revision).toBe("7");
 });

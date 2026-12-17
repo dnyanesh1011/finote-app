@@ -1,29 +1,17 @@
+import codes from "./currency-codes.json";
+
 export const MONEY_VERSION = 2 as const;
 export const LEGACY_CURRENCY_CODE = "USD";
-export const SUPPORTED_CURRENCY_CODES: readonly string[] = [
-  "USD",
-  "INR",
-  "EUR",
-  "GBP",
-  "CAD",
-  "AUD",
-  "NZD",
-  "CHF",
-  "SGD",
-  "AED",
-  "BDT",
-  "BRL",
-  "CNY",
-  "MXN",
-  "NOK",
-  "PKR",
-  "PLN",
-  "SAR",
-  "SEK",
-  "ZAR",
-] as const;
+export const SUPPORTED_CURRENCY_CODES: readonly string[] = Object.keys(codes).filter(
+  code => codes[code as keyof typeof codes] === 2
+);
 
 type MoneyRecord = object;
+
+export function trustedMoney(record: { moneyVersion?: number; currencyOrigin?: string }) {
+  return record.moneyVersion === 2 &&
+    (record.currencyOrigin === "created-v1" || record.currencyOrigin === "reviewed-v1");
+}
 
 const field = (record: MoneyRecord, key: string): unknown =>
   Reflect.get(record, key);
@@ -59,12 +47,19 @@ export const majorToMinorUnits = (value: number): number => {
 };
 
 export const normalizeDecimalInput = (value: string): string => {
-  const cleaned = value.replace(/[^\d.,]/g, "").replace(/,/g, ".");
-  const [whole, ...fraction] = cleaned.split(".");
-  return fraction.length
-    ? `${whole}.${fraction.join("")}`
-    : whole;
+  return value.replace(",", ".");
 };
+
+export const MAX_PROJECTED_MINOR = 7036874417766399;
+
+export function parseFinancialInput(text: string) {
+  const match = /^(\d*)(?:\.(\d{1,2}))?$/.exec(normalizeDecimalInput(text));
+  if (!match) throw new Error("Enter a positive amount with up to two decimal places. Omit grouping separators.");
+  const minor = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  if (!minor || minor > MAX_PROJECTED_MINOR || majorToMinorUnits(minor / 100) !== minor)
+    throw new Error("Enter a positive amount within the supported range.");
+  return minor / 100;
+}
 
 export const legacyMajorToMinorUnits = (value: number): number => {
   if (!Number.isSafeInteger(value)) {
@@ -96,6 +91,8 @@ export const readMoneyMinorUnits = (
     }
     return minorUnits;
   }
+  const version = field(record, "moneyVersion");
+  if (version !== undefined && version !== 1) throw new Error("Unsupported money version.");
   const legacyAmount = field(record, majorField);
   if (typeof legacyAmount !== "number") {
     throw new Error(`Missing legacy ${majorField} amount.`);
@@ -104,7 +101,8 @@ export const readMoneyMinorUnits = (
 };
 
 export const readCurrencyCode = (record: MoneyRecord): string => {
-  const code = field(record, "currencyCode") ?? LEGACY_CURRENCY_CODE;
+  const code = field(record, "currencyCode");
+  if (!code) throw new Error("Currency unconfirmed. Review the wallet history before making changes.");
   if (typeof code !== "string" || !isSupportedCurrencyCode(code)) {
     throw new Error("Currency code must be a three-letter ISO code.");
   }
@@ -124,13 +122,6 @@ export const readTwoDecimalCurrencyCode = (record: MoneyRecord): string => {
   if (!SUPPORTED_CURRENCY_CODES.includes(code)) {
     throw new Error(`Currency ${code} is not enabled for financial records.`);
   }
-  const fractionDigits = new Intl.NumberFormat(
-    code === "INR" ? "en-IN" : "en-US",
-    { style: "currency", currency: code }
-  ).resolvedOptions().maximumFractionDigits;
-  if (fractionDigits !== 2) {
-    throw new Error(`Currency ${code} does not use two decimal places.`);
-  }
   return code;
 };
 
@@ -144,7 +135,7 @@ export const formatCurrency = (
   } = {}
 ): string => {
   readCurrencyCode({ currencyCode });
-  const defaultFractionDigits = new Intl.NumberFormat(
+  const defaultFractionDigits = SUPPORTED_CURRENCY_CODES.includes(currencyCode) ? 2 : new Intl.NumberFormat(
     options.locale ?? (currencyCode === "INR" ? "en-IN" : "en-US"),
     { style: "currency", currency: currencyCode }
   ).resolvedOptions().maximumFractionDigits;
@@ -176,7 +167,8 @@ export const formatWalletAggregate = (
 ): string => {
   const totals = new Map<string, number>();
   for (const wallet of wallets) {
-    const currencyCode = readCurrencyCode(wallet);
+    if (!trustedMoney(wallet)) throw new Error("Wallet currency requires review.");
+    const currencyCode = readTwoDecimalCurrencyCode(wallet);
     const amount = readMoneyMinorUnits(wallet, majorField, minorField);
     const total = (totals.get(currencyCode) ?? 0) + amount;
     if (!Number.isSafeInteger(total)) {
@@ -184,7 +176,7 @@ export const formatWalletAggregate = (
     }
     totals.set(currencyCode, total);
   }
-  if (totals.size === 0) return formatCurrency(0, LEGACY_CURRENCY_CODE);
+  if (totals.size === 0) return "Balance unavailable";
   return Array.from(totals.entries())
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([currencyCode, amount]) => formatMinorCurrency(amount, currencyCode))

@@ -1,3 +1,4 @@
+import { localTools } from "@/config/runtime";
 import React, { useCallback, useState } from "react";
 import { BackHandler } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -7,6 +8,8 @@ import { useAuth } from "@/context/auth-context";
 import { useWallets } from "@/context/wallet-feed";
 import { useHistory } from "@/hooks/use-ledger";
 import { openActivity } from "@/utils/open-activity";
+
+const Review = localTools()?.CurrencyReview;
 
 export default function WalletRoute() {
   const uid = useAuth().user?.uid;
@@ -25,6 +28,7 @@ function Owner({ uid }: { uid: string }) {
     return () => back.remove();
   }, [selected]));
   return <Wallets wallets={wallets} selected={selected} select={select} history={history}
+    review={Review && selected && focused ? <Review key={selected.id} wallet={selected} /> : null}
     edit={openActivity} form={(scheme, walletId) => router.push({
       pathname: "/(modals)/wallet-modal", params: { scheme, ...(walletId ? { id: walletId } : {}) },
     })} />;

@@ -1,10 +1,12 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { localTools } from "@/config/runtime";
 import { useSubmission } from "@/hooks/use-submission";
-import React, { useRef, useState } from "react";
-import { Alert, ScrollView } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ScrollView } from "react-native";
 import { router, useNavigation, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/context/auth-context";
 import { useWallets } from "@/context/wallet-feed";
-import { createOrUpdateWallet, deleteWallet } from "@/services/wallet-service";
+import { createOrUpdateWallet, createWalletRequestId } from "@/services/wallet-service";
 import { SUPPORTED_CURRENCY_CODES } from "@/utils/money";
 import { Wallet, walletCurrency } from "@/utils/analytics";
 import { Button, Field } from "@/components/ui/controls";
@@ -13,6 +15,7 @@ import { Label, ThemeProvider } from "@/components/ui/theme";
 import { Pending, Picker, inset, section } from "@/components/ledger";
 import ImageUpload from "@/components/image-upload";
 
+const storage = localTools()?.storage ?? AsyncStorage;
 const currencies = SUPPORTED_CURRENCY_CODES.map(code => ({ id: code, name: code }));
 
 export default function WalletModal() {
@@ -37,6 +40,20 @@ export default function WalletModal() {
 }
 
 function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
+  // Persist only a random request token. Never persist wallet fields.
+  const pendingKey = "pending-wallet-v1." + uid;
+  const [requestId, setRequest] = useState("");
+  const [resuming, resume] = useState(false);
+  useEffect(() => {
+    if (wallet) return;
+    let active = true;
+    storage.getItem(pendingKey).then(id => {
+      if (!active) return;
+      resume(!!id);
+      setRequest(id || createWalletRequestId());
+    }).catch(() => { if (active) setError("Cannot check for an interrupted wallet save. Reopen the form."); });
+    return () => { active = false; };
+  }, [pendingKey, wallet]);
   const [name, setName] = useState(wallet?.name ?? "");
   const [image, setImage] = useState(wallet?.image ?? null);
   const [currency, setCurrency] = useState("");
@@ -45,18 +62,24 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
   const navigation = useNavigation();
   const submission = useSubmission(uid, () => navigation.isFocused());
 
-  async function submit(remove = false) {
+  async function submit() {
     if (!submission.begin()) return;
     let saved = false;
     setBusy(true);
     setError("");
     try {
-      const result = remove && wallet ? await deleteWallet(wallet.id) :
-        await createOrUpdateWallet({ uid, name: name.trim(), image,
-          ...(wallet ? { id: wallet.id } : { currencyCode: currency }) });
+      if (!wallet) {
+        await storage.setItem(pendingKey, requestId);
+        if (!submission.active()) return;
+      }
+      const result = await createOrUpdateWallet({ uid, name: name.trim(), image,
+          ...(wallet ? { id: wallet.id } : { currencyCode: currency }) }, requestId);
       saved = result.success;
       if (!submission.active()) return;
-      if (result.success) router.back();
+      if (result.success) {
+        if (!wallet) await storage.setItem(pendingKey, "").catch(() => {});
+        if (submission.active()) router.back();
+      }
       else setError(result.msg || "Could not update this wallet.");
     } catch {
       if (submission.active()) setError("Wallet unavailable. Please try again.");
@@ -69,23 +92,29 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
   }
 
   return <>
+    {!wallet && resuming && <>
+      <Label>Previous save unconfirmed. Check your wallets first. Re-enter the original details to retry safely.</Label>
+      <Button secondary disabled={busy} label="Start a distinct wallet instead" onPress={() => {
+        setRequest(createWalletRequestId());
+        resume(false);
+        setError("");
+      }} />
+    </>}
     <Field label="Wallet name" value={name} editable={!busy} onChangeText={setName}
       maxLength={80} placeholder="Everyday spending" />
     {wallet ? <Label tone="muted">Currency · {walletCurrency(wallet) ?? "Unconfirmed"}</Label> :
       <Picker label="Currency" options={currencies} value={currency} onChange={setCurrency} />}
     <Label variant="caption" tone="muted">Currency is fixed when the wallet is created.</Label>
+    {wallet ? <>
     <Label variant="label">Optional image</Label>
     <Label variant="caption" tone="muted">Only choose a public icon. Never upload receipts or personal information.</Label>
     <ImageUpload file={typeof image === "number" ? null : image} placeholder="Choose icon"
       onSelect={setImage} onClear={() => setImage(null)} />
+    </> : <Label tone="muted">You can add a public icon after creating the wallet.</Label>}
     {!!error && <Label accessibilityRole="alert" tone="expense">{error}</Label>}
-    <Button loading={busy} disabled={!name.trim() || (!wallet && !currency)}
+    <Button loading={busy} disabled={!name.trim() || (!wallet && (!currency || !requestId))}
       label={wallet ? "Save changes" : "Create wallet"} onPress={() => submit()} />
     <Button disabled={busy} label="Cancel" secondary onPress={() => router.back()} />
-    {wallet && <Button secondary disabled={busy} label="Delete wallet" onPress={() =>
-      Alert.alert("Delete wallet?", "Only a wallet with verified empty history can be deleted.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => submit(true) },
-      ])} />}
+    {wallet && <Label tone="muted">Wallet deletion is disabled pending trusted history verification.</Label>}
   </>;
 }

@@ -61,10 +61,11 @@ const legacyExport = (): LegacyExport => ({
 });
 
 const approvals = (overrides: Record<string, unknown> = {}) => ({
-  version: 1,
+  version: 2,
   wallets: {
     "wallet-a": {
       ownerUid: "owner-a",
+      transactionCurrencies: { "income-a": "INR", "expense-a": "INR" },
       currencyCode: "INR",
       approvedAt: "2026-12-01T00:00:00.000Z",
       approvalReference: "owner-confirmation-01",
@@ -76,9 +77,9 @@ const approvals = (overrides: Record<string, unknown> = {}) => ({
 const makePlan = (source: unknown, currencyApprovals: unknown = approvals()) => {
   const sourceText = JSON.stringify(source, null, 2);
   return createMoneyMigrationPlan({
-    source,
-    approvals: currencyApprovals,
-    backupVerification: verifyBackupPair(sourceText, sourceText),
+    sourceText, backupText: sourceText,
+    approvals: currencyApprovals ? { sourceSha256: verifyBackupPair(sourceText, sourceText).sourceSha256,
+      ...currencyApprovals } : null,
   });
 };
 
@@ -157,6 +158,17 @@ describe("offline money migration planner", () => {
       ],
     });
     expect(JSON.stringify(source)).toBe(before);
+  });
+
+  it("blocks missing, stale or contradictory per-record evidence and unknown openings", () => {
+    const source = legacyExport();
+    for (const transactionCurrencies of [{}, { "income-a": "INR", "expense-a": "USD" },
+      { "income-a": "INR", "expense-a": "INR", ghost: "INR" }])
+      expect(makePlan(source, approvals({ transactionCurrencies })).migratedData).toBeNull();
+    expect(makePlan(source, { ...approvals(), version: 1 }).migratedData).toBeNull();
+    expect(makePlan(source, { ...approvals(), sourceSha256: "wrong" }).migratedData).toBeNull();
+    Reflect.deleteProperty(source.wallets[0], "openingBalance");
+    expect(makePlan(source).migratedData).toBeNull();
   });
 
   it("requires explicit approval to replace a legacy stored currency", () => {
@@ -257,4 +269,44 @@ describe("offline money migration planner", () => {
     expect(rerun.migratedData).toEqual(migrated);
     expect(JSON.stringify(rerun.migratedData)).toBe(serialized);
   });
+});
+
+it("binds planning to actual source and backup bytes even when detached objects are supplied", () => {
+  const original = legacyExport();
+  const sourceText = JSON.stringify(original);
+  const proof = verifyBackupPair(sourceText, sourceText);
+  const evidence = { ...approvals(), sourceSha256: proof.sourceSha256 };
+  const data = { sourceText, backupText: sourceText, approvals: evidence };
+  expect(createMoneyMigrationPlan(data).report.status).toBe("ready");
+  original.transactions[0].amount += 5;
+  original.wallets[0].amount += 5;
+  original.wallets[0].totalIncome += 5;
+  const changed = JSON.stringify(original);
+  const detached = { ...data, source: original, backupVerification: proof };
+  for (const input of [detached, { ...data, backupText: changed }, { ...data, sourceText: changed },
+    { ...data, sourceText: changed, backupText: changed }, { ...data, sourceText: sourceText + " ", backupText: sourceText + " " }])
+    expect(createMoneyMigrationPlan(input).migratedData).toBeNull();
+});
+
+it("blocks unresolved v2 provenance and unknown openings even with no legacy approvals", () => {
+  const plan = makePlan(legacyExport());
+  const source = JSON.parse(JSON.stringify(plan.migratedData));
+  delete source.wallets[0].openingBalance;
+  expect(makePlan(source, null).report.blockingIssues).toContainEqual(expect.objectContaining({ type: "verified_opening_required" }));
+  source.wallets[0].openingBalance = 20;
+  delete source.transactions[0].currencyOrigin;
+  expect(makePlan(source, null).report.blockingIssues).toContainEqual(expect.objectContaining({ type: "v2_provenance_review_required" }));
+});
+
+it("rejects a detached approval and verification after the export identity changes", () => {
+  const original = legacyExport();
+  const sourceText = JSON.stringify(original);
+  const proof = verifyBackupPair(sourceText, sourceText);
+  original.transactions[0].id = "other";
+  const updated = JSON.stringify(original);
+  const invalid = createMoneyMigrationPlan({ sourceText: updated, backupText: updated,
+    approvals: { ...approvals(), sourceSha256: proof.sourceSha256 } });
+  expect(invalid.report.status).toBe("blocked");
+  expect(invalid.report.blockingIssues.map(i => i.type)).toContain("approval_snapshot_mismatch");
+  expect(invalid.report.blockingIssues.map(i => i.type)).toContain("unknown_transaction_approval");
 });

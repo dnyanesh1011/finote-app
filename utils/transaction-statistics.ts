@@ -1,3 +1,8 @@
+import {
+  trustedMoney,
+  readMoneyMinorUnits,
+  readTwoDecimalCurrencyCode,
+} from "./money";
 import { TransactionType } from "@/types";
 import {
   getUtcMonths,
@@ -8,10 +13,7 @@ import {
   utcDateKey,
   utcMonthKey,
 } from "@/utils/reporting-date";
-import {
-  readMoneyMinorUnits,
-  readTwoDecimalCurrencyCode,
-} from "@/utils/money";
+
 import { Timestamp } from "firebase/firestore";
 
 const dateFromValue = (value: TransactionType["date"]): Date => {
@@ -73,6 +75,7 @@ export const groupTransactionsByPeriod = (
     if (transaction.type !== "income" && transaction.type !== "expense") {
       throw new Error("A transaction contains an unsupported type.");
     }
+    if (!trustedMoney(transaction)) throw new Error("Currency provenance requires review.");
     const code = transaction.currencyCode;
     const currencyCode = code && currencies.has(code) ? code : readTwoDecimalCurrencyCode(transaction);
     currencies.add(currencyCode);
@@ -115,6 +118,6 @@ export const groupTransactionsByPeriod = (
       expense: bucket.expenseMinorUnits / 100,
     })),
     transactions: visibleTransactions,
-    currencyCode: currencies.values().next().value ?? "USD",
+    currencyCode: currencies.values().next().value ?? null,
   };
 };

@@ -1,10 +1,18 @@
 # Offline financial export, migration, and restoration runbook
 
+The approved H2 and H4 containments apply during recovery. Verify complete inventory, opening evidence and per-record currency provenance before restoring financial operations. Never assign a default currency or enable client hard deletion. Synthetic acceptance does not authorize live migration.
+
+See [local acceptance and containment decisions](phase-2f0-remediation.md). Production remains NO-GO.
+
 ## Safety boundary
 
 `scripts/plan-money-migration.mjs` is an offline JSON planner. It does not import Firebase, read environment variables, connect to a project, write to Firestore, or deploy anything. It accepts a source export, a byte-identical backup copy, and an optional owner-currency approval manifest. Dry-run is the default. `--output` writes a **new local candidate JSON file only** after all checks pass; it is not a production migration.
 
 Never put financial exports, backups, approval manifests, or candidate artifacts in the repository. Keep them in an access-controlled encrypted location. Do not run this procedure on a production export until access and export are explicitly authorized.
+
+## Current planner boundary
+
+The CLI reads source and backup files as bytes. Programmatic callers pass { sourceText, backupText, approvals } to createMoneyMigrationPlan. Detached parsed objects and verification receipts are rejected. Verify export authenticity separately. A matching checksum proves byte identity only. Version 2 approvals still require a source digest and transaction-level evidence. Review each schema, monetary representation, currency, opening and ledger result. An opening_required result blocks clearance. Unmarked v2 records require provenance review outside the automatic planner. Never hand-edit an origin to force readiness. Candidates remain offline and cannot authorize live changes.
 
 ## Input and currency confirmation
 
@@ -16,17 +24,23 @@ Approval manifest example (placeholder values only):
 
 ```json
 {
-  "version": 1,
+  "version": 2,
+  "sourceSha256": "<verified-source-file-sha256>",
   "wallets": {
     "<wallet-document-id>": {
       "ownerUid": "<confirmed-owner-uid>",
       "currencyCode": "<owner-confirmed-supported-code>",
+      "transactionCurrencies": {
+        "<legacy-transaction-id>": "<independently-confirmed-code>"
+      },
       "approvedAt": "<ISO-8601-confirmation-time>",
       "approvalReference": "<auditable-owner-approval-reference>"
     }
   }
 }
 ```
+
+Version 1 wallet-only approvals no longer authorize a plan. Bind evidence to the verified source checksum. Include every legacy transaction ID once under its wallet. An empty map is appropriate only with no legacy transactions. Require an independently verified opening balance and matching currency evidence per record. Never copy a wallet code across unverified rows.
 
 `ownerUid` must match the wallet owner in the export. If the owner explicitly confirms that a legacy stored currency code is wrong, set `"overrideStoredCurrency": true` in that wallet approval entry. Conflicting stored currencies between transactions and their wallet, ownership mismatches, malformed records, duplicate IDs, unsupported versions/currencies, fractional legacy major-unit values, or reconciliation differences remain blockers for manual review; the planner will not repair aggregates.
 

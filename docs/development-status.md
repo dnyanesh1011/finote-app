@@ -1,6 +1,18 @@
 # Finote handover · 2026-12-17
 
-**Phase 2E functional implementation and acceptance complete. Android pilot NO-GO.** The local checkpoint follows Phase 2D (7cbf7f4).
+**Phase 2E functional implementation and acceptance complete. Android pilot NO-GO.** The Phase 2E checkpoint is d7dbea9.
+
+## Phase 2F.0 and 2F.0-R | Local acceptance complete
+
+The developer approved H2 and H4 containment and the local checkpoint. Seven findings resolved, two contained and zero open locally. Independent external financial and security review remains mandatory. Production NO-GO. Phase 2F.1 requires separate authorization.
+
+Closure verification passed on isolated loopback emulators with identical rules. Vitest passed 166/166 across 24 files, including 56 financial operations, 13 migration planner and 10 reconciliation tests. All seven unified lab scenarios passed. TypeScript and strict ESLint passed without diagnostics. Expo dependencies compatible and Doctor 18/18. Android development and production Hermes exports passed. Lab markers appeared in development (37/37) and were absent in production (0/37). Recovery labels present in both. Git whitespace checks passed.
+
+[Final evidence and deferred UI observations](phase-2f0-remediation.md). Developer-reported OnePlus 15R results were 16/16 original and 12/12 targeted. Extended H4 passed 7/7 with overlap. Phone pay returned to INR 475.00 with zero discrepancy. Client wallet deletion stays disabled. Keep unverified history accessible but outside confirmed totals and unsafe writes. See [production gates](production-roadmap.md).
+
+## Phase 2F.0 | Prior physical acceptance and original findings
+
+Based on d7dbea9. Local decimal writes and explicit historical confirmation for the synthetic lab are implemented. Passed 150/150 tests in 24 files, Auth and Firestore lab checks, typecheck, strict ESLint, Expo compatibility, Doctor 18/18 and both Android exports. Production marker scan 0/35. OnePlus 15R user acceptance in Expo Go over the unified LAN lab passed 16/16 (decimal lifecycle 7/7, historical confirmation 7/7, isolation 2/2). A2 was an accidental 0.96 entry. The 0.29 expense reduced INR 20,001.25 to INR 20,000.96 and deletion restored INR 20,001.25. Precision and overdraft denials preserved that balance. The [adversarial review](phase-2f0-financial-review.md) found four high, four medium and one low severity issue. The 46 existing financial tests passed. Eight additional synthetic emulator observations and offline checks are separate from the baseline. See the subsequent 2F.0-R disposition above. External sign-off, production compatibility validation and historical evidence remain mandatory. Phase 2F.1 remains unauthorized. See [financial remediation](financial-remediation.md) for implementation and verification. No deployment or real reconciliation.
 
 ## Phase 2E acceptance consolidation
 
@@ -10,7 +22,7 @@ Monthly already shared one rolling twelve-month UTC window. Yearly previously mi
 
 Consolidation verification passed 137/137 in 22 files on the demo Firestore emulator (18080 with identical rules because 8080 was occupied), TypeScript, ESLint with zero warnings, Expo dependency validation, Doctor 18/18 and Git whitespace checks including untracked files. Both Android exports contain Report year and all four chart labels. Development contained all 29 lab/preview markers and production contained zero.
 
-Phase 2F has not started and requires separate approval. Prioritize both mandatory production blockers next. Reconcile historical currency without treating the USD fallback as confirmation. Resolve the separate decimal projection incompatibility that denies valid financial updates involving 0.29.
+At Phase 2E close, two mandatory production blockers remained. Reconcile historical currency without treating the USD fallback as confirmation. Resolve the separate decimal projection incompatibility that denies valid financial updates involving 0.29.
 
 ## Graphical Statistics | 2026-12-17
 

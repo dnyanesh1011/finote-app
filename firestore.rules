@@ -64,28 +64,37 @@ service cloud.firestore {
       ]);
     }
 
-    function walletAmountMinor(data) {
-      return data.get('moneyVersion', 1) == 2
-        ? data.get('amountMinorUnits', -1)
-        : data.get('amount', -1) * 100;
+    // Match the serializer in the forward direction. Below 2^46 major units
+    // adjacent cents remain distinct in the compatibility double.
+    function projection(minor, major) {
+      return minor is int && minor >= 0 && minor <= 7036874417766399
+        && major is number && major == minor / 100.0;
     }
 
-    function walletIncomeMinor(data) {
-      return data.get('moneyVersion', 1) == 2
-        ? data.get('totalIncomeMinorUnits', -1)
-        : data.get('totalIncome', -1) * 100;
+    function trusted(data) {
+      return data.get('currencyOrigin', '') in ['created-v1', 'reviewed-v1'];
     }
 
-    function walletExpensesMinor(data) {
-      return data.get('moneyVersion', 1) == 2
-        ? data.get('totalExpensesMinorUnits', -1)
-        : data.get('totalExpenses', -1) * 100;
+    function validRevision(data) {
+      let revision = data.get('revision', 0);
+      return revision is int && revision >= 0 && revision <= 9007199254740991;
     }
 
-    function transactionAmountMinor(data) {
-      return data.get('moneyVersion', 1) == 2
-        ? data.get('amountMinorUnits', -1)
-        : data.get('amount', -1) * 100;
+    function walletMoney(data) {
+      return trusted(data) && data.moneyVersion is int && data.moneyVersion == 2 && supportedCurrency(data.currencyCode)
+        && projection(data.amountMinorUnits, data.amount)
+        && projection(data.totalIncomeMinorUnits, data.totalIncome)
+        && projection(data.totalExpensesMinorUnits, data.totalExpenses);
+    }
+
+    function confirmedRow(data) {
+      return trusted(data) && data.moneyVersion is int && data.moneyVersion == 2 && data.type in ['income', 'expense']
+        && validRevision(data)
+        && trusted(get(walletPath(data.walletId)).data)
+        && projection(data.amountMinorUnits, data.amount) && data.amountMinorUnits > 0
+        && data.currencyCode == get(walletPath(data.walletId)).data.currencyCode
+        && get(walletPath(data.walletId)).data.moneyVersion == 2
+        && get(walletPath(data.walletId)).data.uid == request.auth.uid;
     }
 
     function transactionIncomeEffectBefore(transactionId, walletId) {
@@ -93,7 +102,7 @@ service cloud.firestore {
       return exists(path)
         && get(path).data.walletId == walletId
         && get(path).data.type == 'income'
-        ? transactionAmountMinor(get(path).data)
+        ? get(path).data.amountMinorUnits
         : 0;
     }
 
@@ -102,7 +111,7 @@ service cloud.firestore {
       return exists(path)
         && get(path).data.walletId == walletId
         && get(path).data.type == 'expense'
-        ? transactionAmountMinor(get(path).data)
+        ? get(path).data.amountMinorUnits
         : 0;
     }
 
@@ -111,7 +120,7 @@ service cloud.firestore {
       return existsAfter(path)
         && getAfter(path).data.walletId == walletId
         && getAfter(path).data.type == 'income'
-        ? transactionAmountMinor(getAfter(path).data)
+        ? getAfter(path).data.amountMinorUnits
         : 0;
     }
 
@@ -120,7 +129,7 @@ service cloud.firestore {
       return existsAfter(path)
         && getAfter(path).data.walletId == walletId
         && getAfter(path).data.type == 'expense'
-        ? transactionAmountMinor(getAfter(path).data)
+        ? getAfter(path).data.amountMinorUnits
         : 0;
     }
 
@@ -150,7 +159,9 @@ service cloud.firestore {
     function validTransactionTombstoneCreate(transactionId) {
       let existingTransaction = get(transactionPath(transactionId)).data;
       let walletId = existingTransaction.walletId;
-      return request.resource.data.keys().hasOnly(['uid'])
+      return request.resource.data.keys().hasOnly(['uid', 'revision'])
+        && request.resource.data.revision is int
+        && request.resource.data.revision == existingTransaction.get('revision', 0)
         && request.resource.data.uid == request.auth.uid
         && existingTransaction.uid == request.auth.uid
         && !existsAfter(transactionPath(transactionId))
@@ -163,13 +174,13 @@ service cloud.firestore {
       let beforeExpense = transactionExpenseEffectBefore(transactionId, walletId);
       let afterIncome = transactionIncomeEffectAfter(transactionId, walletId);
       let afterExpense = transactionExpenseEffectAfter(transactionId, walletId);
-      return walletAmountMinor(request.resource.data)
-          == walletAmountMinor(resource.data) - beforeIncome + beforeExpense
+      return request.resource.data.amountMinorUnits
+          == resource.data.amountMinorUnits - beforeIncome + beforeExpense
             + afterIncome - afterExpense
-        && walletIncomeMinor(request.resource.data)
-          == walletIncomeMinor(resource.data) - beforeIncome + afterIncome
-        && walletExpensesMinor(request.resource.data)
-          == walletExpensesMinor(resource.data) - beforeExpense + afterExpense;
+        && request.resource.data.totalIncomeMinorUnits
+          == resource.data.totalIncomeMinorUnits - beforeIncome + afterIncome
+        && request.resource.data.totalExpensesMinorUnits
+          == resource.data.totalExpensesMinorUnits - beforeExpense + afterExpense;
     }
 
     function walletTransactionCountMatches(walletId, transactionId) {
@@ -180,7 +191,8 @@ service cloud.firestore {
         : (
           beforeCount is int
           && afterCount is int
-          && afterCount >= 0
+          && beforeCount >= 0 && beforeCount <= 9007199254740991
+          && afterCount >= 0 && afterCount <= 9007199254740991
           && afterCount == beforeCount - (
             transactionPresentBefore(transactionId, walletId) ? 1 : 0
           ) + (
@@ -190,23 +202,13 @@ service cloud.firestore {
     }
 
     function walletFinancialUpdateMatches(walletId) {
-      let transactionId = request.resource.data.lastFinancialMutationId;
+      let transactionId = request.resource.data.get('lastFinancialMutationId', null);
       return transactionId is string
         && walletFinancialMutationOwned(walletId, transactionId)
         && walletFinancialAmountsMatch(walletId, transactionId)
-        && request.resource.data.moneyVersion == 2
-        && request.resource.data.amountMinorUnits is int
-        && request.resource.data.amountMinorUnits >= 0
-        && request.resource.data.totalIncomeMinorUnits is int
-        && request.resource.data.totalIncomeMinorUnits >= 0
-        && request.resource.data.totalExpensesMinorUnits is int
-        && request.resource.data.totalExpensesMinorUnits >= 0
-        && request.resource.data.amountMinorUnits == request.resource.data.amount * 100
-        && request.resource.data.totalIncomeMinorUnits == request.resource.data.totalIncome * 100
-        && request.resource.data.totalExpensesMinorUnits == request.resource.data.totalExpenses * 100
-        && supportedCurrency(request.resource.data.currencyCode)
-        && request.resource.data.currencyCode
-          == resource.data.get('currencyCode', 'USD')
+        && walletMoney(resource.data)
+        && walletMoney(request.resource.data)
+        && request.resource.data.currencyCode == resource.data.currencyCode
         && walletTransactionCountMatches(walletId, transactionId);
     }
 
@@ -217,10 +219,10 @@ service cloud.firestore {
         && data.type in ['income', 'expense']
         && data.amount is number
         && data.amount > 0
-        && data.moneyVersion == 2
+        && data.moneyVersion is int && data.moneyVersion == 2
         && data.amountMinorUnits is int
         && data.amountMinorUnits > 0
-        && data.amountMinorUnits == data.amount * 100
+        && projection(data.amountMinorUnits, data.amount)
         && supportedCurrency(data.currencyCode)
         && data.date is timestamp
         && data.category is string
@@ -259,7 +261,8 @@ service cloud.firestore {
             'others'
           ]
         )
-        && data.description is string
+        && data.description is string && data.description.size() <= 500
+        && data.walletId.size() <= 150
         && (
           data.image == null
           || (
@@ -273,6 +276,10 @@ service cloud.firestore {
       let walletId = request.resource.data.walletId;
       return !exists(transactionTombstonePath(transactionId))
         && validTransaction(request.resource.data)
+        && request.resource.data.revision is int && request.resource.data.revision == 0
+        && request.resource.data.currencyOrigin == 'created-v1'
+        && request.resource.data.keys().hasOnly(['type','amount','amountMinorUnits','moneyVersion',
+          'currencyCode','currencyOrigin','revision','category','date','description','image','uid','walletId'])
         && hasWalletMutationMarker(walletId, transactionId)
         && walletFinancialsChanged(walletId)
         && getAfter(walletPath(walletId)).data.currencyCode
@@ -284,14 +291,16 @@ service cloud.firestore {
       let newWalletId = request.resource.data.walletId;
       return !exists(transactionTombstonePath(transactionId))
         && request.resource.data.currencyCode
-          == resource.data.get('currencyCode', 'USD')
+          == resource.data.currencyCode
+        && walletFinancialsChanged(newWalletId)
         && hasWalletMutationMarker(newWalletId, transactionId)
         && getAfter(walletPath(newWalletId)).data.currencyCode
           == request.resource.data.currencyCode
         && (
           oldWalletId == newWalletId
           || (
-            hasWalletMutationMarker(oldWalletId, transactionId)
+            walletFinancialsChanged(oldWalletId)
+            && hasWalletMutationMarker(oldWalletId, transactionId)
             && getAfter(walletPath(oldWalletId)).data.currencyCode
               == request.resource.data.currencyCode
           )
@@ -318,13 +327,18 @@ service cloud.firestore {
           'moneyVersion',
           'currencyCode',
           'transactionCount',
-          'created'
+          'created', 'creationName', 'creationImage', 'currencyOrigin', 'openingBalanceMinorUnits'
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.moneyVersion == 2
-        && supportedCurrency(request.resource.data.currencyCode)
+        && request.resource.data.currencyOrigin == 'created-v1'
+        && request.resource.data.openingBalanceMinorUnits is int
+        && request.resource.data.openingBalanceMinorUnits == 0
+        && request.resource.data.creationName == request.resource.data.name
+        && request.resource.data.creationImage == request.resource.data.image
+        && walletMoney(request.resource.data)
+        && request.resource.data.transactionCount is int
         && request.resource.data.amount == 0
         && request.resource.data.totalIncome == 0
         && request.resource.data.totalExpenses == 0
@@ -362,10 +376,8 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if signedIn()
-        && resource.data.uid == request.auth.uid
-        && resource.data.get('transactionCount', null) is int
-        && resource.data.transactionCount == 0;
+      // A historical count cannot prove absence of ledger entries.
+      allow delete: if false;
     }
 
     match /transactions/{transactionId} {
@@ -379,9 +391,16 @@ service cloud.firestore {
 
       allow update: if signedIn()
         && resource.data.uid == request.auth.uid
+        && confirmedRow(resource.data)
         && !exists(transactionTombstonePath(transactionId))
         && validTransaction(request.resource.data)
+        && validRevision(request.resource.data)
+        && request.resource.data.revision == resource.data.get('revision', 0) + 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'type', 'amountMinorUnits', 'category', 'date', 'description', 'image', 'walletId'
+        ])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'revision',
           'type',
           'amount',
           'category',
@@ -409,7 +428,10 @@ service cloud.firestore {
 
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid
+        && confirmedRow(resource.data)
+        && !exists(transactionTombstonePath(transactionId))
         && existsAfter(transactionTombstonePath(transactionId))
+        && getAfter(transactionTombstonePath(transactionId)).data.revision == resource.data.get('revision', 0)
         && getAfter(transactionTombstonePath(transactionId)).data.uid
           == request.auth.uid
         && walletFinancialsChanged(resource.data.walletId)

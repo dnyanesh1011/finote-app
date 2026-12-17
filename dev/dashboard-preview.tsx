@@ -14,7 +14,7 @@ const data = fixtures(scenario === "empty" ? 0 : count).map(item => scenario ===
 const totalIncomeMinorUnits = count / 5 * 100000;
 const totalExpensesMinorUnits = count / 5 * 4 * 12345;
 const wallets = { ...feed, data: scenario === "legacy" ? [{ name: "Archive", image: null, amount: 42 }] : scenario === "empty" ? [] : [{
-  name: "Sample", image: null, currencyCode: "INR", moneyVersion: 2,
+  name: "Sample", image: null, currencyCode: "INR", moneyVersion: 2, currencyOrigin: "created-v1",
   amountMinorUnits: totalIncomeMinorUnits - totalExpensesMinorUnits,
   totalIncomeMinorUnits, totalExpensesMinorUnits,
 }] };

@@ -1,6 +1,6 @@
 # Finote engineering guide
 
-Read [development status](docs/development-status.md) first. Phase 2E functional implementation and [Expo Go acceptance](docs/phase-2e-acceptance.md) are complete (22/22). Production remains NO-GO. Use pnpm.cmd lab for unified synthetic Expo Go testing on a trusted private Wi-Fi LAN. Require the LOCAL LAB banner. Never use a normal authenticated launch against an unknown environment. Do not start Phase 2F without explicit approval. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
+Read [development status](docs/development-status.md) first. Phase 2E functional implementation and [Expo Go acceptance](docs/phase-2e-acceptance.md) are complete (22/22). Production remains NO-GO. Use pnpm.cmd lab for unified synthetic Expo Go testing on a trusted private Wi-Fi LAN. Require the LOCAL LAB banner. Never use a normal authenticated launch against an unknown environment. Phase 2F.0 [physical acceptance](docs/financial-remediation.md) passed 16/16. Read [Phase 2F.0-R](docs/phase-2f0-remediation.md) for final acceptance (12/12 targeted, overlapping H4 7/7). H2 and H4 containment approved locally. Keep client hard deletion disabled and unverified history accessible but excluded from confirmed totals and unsafe writes. Preserve immutable currencyOrigin, owner-scoped creation request IDs and reviewed transaction revisions. Keep historical confirmation restricted to verified synthetic lab records. Require explicit per-record evidence and a verified opening. Do not begin 2F.1 without approval. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
 
 ## Architecture and conventions
 
@@ -12,7 +12,7 @@ Read [development status](docs/development-status.md) first. Phase 2E functional
 
 - Expo SDK 54, React Native, TypeScript, Expo Router and pnpm. Keep routes in app/, shared UI in components/, auth in context/ and subscriptions in hooks/. Use existing services for Firebase Auth, Firestore, Cloudinary and currency access. Keep calculation helpers pure in utils/.
 - Validate at service boundaries. Scope reads and mutations to the authenticated UID. Keep financial writes in services/financial-operations.ts and wallet deletion in services/wallet-operations.ts. Maintain matching firestore.rules and emulator coverage. Add regression tests for every financial fix.
-- Atomically update history, balances, income, expenses and known counts for every affected wallet. Reverse the old effect on edits. Reject negative final balances. Preserve stable submission IDs and replay tombstones. Require a verified zero count for wallet deletion.
+- Atomically update history, balances, income, expenses and known counts for every affected wallet. Reverse the old effect on edits. Reject negative final balances. Preserve stable submission IDs and replay tombstones. Client wallet deletion is blocked even with zero counters.
 - Use safe integer minor units for v2 and matching major-unit projections. Legacy integer major units require explicit currency confirmation before migration. Never infer currency or opening balance, mix currencies in totals or round invalid precision. Use UTC reporting boundaries. See docs/financial-integrity.md, especially Phase 1B and 1D.
 
 ## Local verification on Windows

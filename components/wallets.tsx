@@ -16,6 +16,7 @@ import { Scheme, space, radius } from "./ui/tokens";
 import { inset, Ledger, Pending, section, Tile, Title } from "./ledger";
 
 type Props = {
+  review?: React.ReactNode;
   wallets: Feed<Wallet>; history: Feed<Activity>; selected?: Wallet;
   select: (id: string) => void; edit: (item: ActivityRow) => void;
   form: (scheme: Scheme, id?: string) => void;
@@ -53,7 +54,7 @@ export function Wallets(props: Props) {
   return <ThemeProvider scheme={scheme}><Content {...props} scheme={scheme} change={change} /></ThemeProvider>;
 }
 
-function Content({ wallets, history, selected, select, form, edit, scheme, change }:
+function Content({ review, wallets, history, selected, select, form, edit, scheme, change }:
   Props & { scheme: Scheme; change: (mode: Scheme) => void }) {
   const { hidden, setHidden: hide } = useVisibility();
   const c = useColors();
@@ -70,6 +71,12 @@ function Content({ wallets, history, selected, select, form, edit, scheme, chang
     {ready && <>
       {!summary && <ErrorState message="Totals are unavailable." retry={wallets.retry} />}
       {!!summary?.excluded && <Label tone="muted">Unconfirmed wallets are excluded from totals.</Label>}
+      {selected && !walletCurrency(selected) && <Label tone="muted">
+        Balance unavailable. Reconcile the opening balance, history and currency before making financial changes.
+      </Label>}
+      {selected && hidden && !walletCurrency(selected) &&
+        <Button secondary label="Show balances to review history" onPress={() => hide(false)} />}
+      {selected && !hidden && review}
       {summary?.totals.map(({ currency, balance, income, expense }, index) =>
         <FinancialCard key={currency} title={selected ? "Wallet balance" : "Confirmed total"}
           minor={balance} currency={currency} hidden={hidden}

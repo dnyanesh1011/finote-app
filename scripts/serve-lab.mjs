@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { accepts, chooseNetwork, relay } from "./lab-network.mjs";
+import { confirmHistory } from "./lab-confirm.mjs";
 import { assertLocal, seed } from "./lab-data.mjs";
 
 const require = createRequire(import.meta.url);
@@ -16,7 +17,7 @@ const session = randomUUID();
 const accounts = new Map();
 let busy = false;
 const control = createServer(async (req, res) => {
-  const match = /^\/(open|reset)\/([a-z]+)$/.exec(req.url);
+  const match = /^\/(open|reset|review|confirm)\/([a-z]+)$/.exec(req.url);
   const send = (status, data = {}) => {
     res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify(data));
@@ -27,8 +28,12 @@ const control = createServer(async (req, res) => {
   busy = true;
   try {
     const kind = match[2];
+    if (match[1] === "review" || match[1] === "confirm") {
+      if (kind !== "historical" || !accounts.has(kind)) return send(403);
+      return await confirmHistory(accounts.get(kind), match[1], req.headers, send);
+    }
     if (match[1] === "reset" || !accounts.has(kind)) accounts.set(kind, await seed(kind));
-    send(200, { email: accounts.get(kind), project: lab.project });
+    send(200, { email: accounts.get(kind).email, project: lab.project });
   } catch { send(503); } finally { busy = false; }
 });
 const servers = [[control, lab.control], [relay(net, 9099), lab.auth], [relay(net, 8080), lab.store]];

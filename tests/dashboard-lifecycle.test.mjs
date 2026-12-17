@@ -82,7 +82,7 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
     expect(text()).toContain("Loading balance");
     expect(text()).not.toContain("0.00");
     expect(text()).not.toContain("Balance unavailable");
-    for (const entries of [[], [{ id: "old", amount: 42 }], [{ id: "broken", moneyVersion: 2, currencyCode: "INR" }]]) {
+    for (const entries of [[], [{ id: "old", amount: 42 }], [{ id: "broken", moneyVersion: 2, currencyOrigin: "created-v1", currencyCode: "INR" }]]) {
       act(() => wallets.next(snapshot(entries)));
       expect(text()).toContain("Balance unavailable");
       expect(text()).not.toContain("0.00");
@@ -91,7 +91,7 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
     press("Review wallets");
     expect(state.push).toHaveBeenCalledWith("/(tabs)/wallet");
     state.push.mockClear();
-    act(() => wallets.next(snapshot([{ id: "legacy", amount: 475 }, { id: "new", moneyVersion: 2,
+    act(() => wallets.next(snapshot([{ id: "legacy", amount: 475 }, { id: "new", moneyVersion: 2, currencyOrigin: "created-v1",
       currencyCode: "INR", amountMinorUnits: 0, totalIncomeMinorUnits: 0, totalExpensesMinorUnits: 0 }])));
     expect(text()).toContain("Partial totals only");
     expect(text()).toContain("Confirmed balance");
@@ -99,7 +99,7 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
     expect(text()).not.toContain("475.00");
     const items = fixtures(3);
     act(() => activity.next(snapshot(items)));
-    act(() => wallets.next(snapshot([{ id: "wallet", moneyVersion: 2, currencyCode: "USD",
+    act(() => wallets.next(snapshot([{ id: "wallet", moneyVersion: 2, currencyOrigin: "created-v1", currencyCode: "USD",
       amountMinorUnits: 1234, totalIncomeMinorUnits: 1234, totalExpensesMinorUnits: 0 }])));
     expect(text()).toContain("USD 12.34");
     expect(text()).not.toContain("Balance unavailable");

@@ -28,6 +28,10 @@ export async function verify(lab, session) {
       if (first) await assert.rejects(getDocFromServer(first), { code: "permission-denied" });
       else {
         first = doc(db, "wallets", uid + "-0");
+        const latest = doc(db, "transactions", uid + "-0-17");
+        await updateDoc(latest, { revision: 1, description: "Lab entry 18 / updated 1" });
+        await assert.rejects(updateDoc(latest, { revision: 1, description: "stale" }), { code: "permission-denied" });
+        assert.equal((await getDocFromServer(latest)).data().revision, 1);
         const profile = doc(db, "users", uid);
         await setDoc(profile, { uid, email, name: "Sample", image: null, createdAt: new Date() });
         await updateDoc(profile, { name: "Local edit" });
@@ -38,6 +42,52 @@ export async function verify(lab, session) {
         await signInWithEmailAndPassword(auth, email, "OnlyForLab2!");
         assert.notEqual((await (await request("reset/standard")).json()).email, email);
       }
+      const history = (action, token, review = "", choices = "") =>
+        fetch("http://" + host + ":" + lab.control + "/" + action + "/historical", {
+          method: "POST", redirect: "error", headers: { "x-finote-session": session, authorization: "Bearer " + token,
+            "x-finote-review": review, "x-finote-currencies": choices } });
+      if (kind === "historical") {
+        const token = await user.getIdToken();
+        const { plan, review } = await (await history("review", token)).json();
+        assert.equal(plan?.balance, 475);
+        const wallet = doc(db, "wallets", plan.walletId);
+        await assert.rejects(updateDoc(wallet, { currencyCode: "USD" }), { code: "permission-denied" });
+        const confirm = choices => history("confirm", token, review, choices);
+        for (const choices of ["INR", "JPY,JPY,JPY", "USD,USD,EUR"])
+          assert.equal((await confirm(choices)).status, 409);
+        assert.equal((await getDocFromServer(wallet)).data().currencyCode, undefined);
+        for (let i = 0; i < 2; i++)
+          assert.equal((await (await confirm("INR,INR,INR")).json()).confirmed, "INR");
+        assert.equal((await confirm("USD,USD,USD")).status, 409);
+        const updated = (await getDocFromServer(wallet)).data();
+        assert.equal(updated.amountMinorUnits, 47500);
+        assert.equal(updated.transactionCount, 2);
+        assert.equal(updated.currencyOrigin, "reviewed-v1");
+        assert.equal(updated.openingBalanceMinorUnits, 0);
+        await assert.rejects(updateDoc(wallet, { currencyOrigin: "created-v1" }), { code: "permission-denied" });
+        for (const row of rows.docs) {
+          const after = (await getDocFromServer(row.ref)).data();
+          assert.equal(after.currencyCode, "INR");
+          assert.equal(after.revision, 0);
+          assert.equal(after.currencyOrigin, "reviewed-v1");
+          assert.equal(after.amountMinorUnits, row.data().amount * 100);
+          assert.equal(after.description, row.data().description);
+        }
+        await assert.rejects(updateDoc(doc(db, "currencyConfirmations", plan.walletId), { uid }), { code: "permission-denied" });
+        const fresh = await (await request("reset/historical")).json();
+        const next = (await signInWithEmailAndPassword(auth, fresh.email, "FinoteDemo1!")).user;
+        const freshToken = await next.getIdToken();
+        assert.equal((await confirm("INR,INR,INR")).status, 403);
+        const pending = await (await history("review", freshToken)).json();
+        const changed = doc(db, "wallets", pending.plan.walletId);
+        await updateDoc(changed, { name: "Changed after review" });
+        assert.equal((await history("confirm", freshToken, pending.review, "INR,INR,INR")).status, 409);
+        assert.equal((await getDocFromServer(changed)).data().currencyCode, undefined);
+        for (const row of pending.plan.rows)
+          assert.equal((await getDocFromServer(doc(db, "transactions", row.id))).data().currencyCode, undefined);
+        console.log("Verified explicit review, atomic confirmation, replay, account reset and stale review rejection");
+      }
+      if (kind === "mixed") assert.equal((await history("review", await user.getIdToken())).status, 403);
       console.log("Verified", kind, count, "transactions");
     }
     await signOut(auth);

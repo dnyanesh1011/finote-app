@@ -1,3 +1,4 @@
+import { reviewHistory } from "../scripts/lab-confirm.mjs";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
@@ -62,4 +63,24 @@ it("never resolves the default client after a lab connection error and drops too
       expect(loaded).toEqual(["./firebase-client"]);
     }
   }
+});
+it("blocks incomplete, mixed, stale, malformed and contradictory historical evidence", () => {
+  const root = "projects/demo-finote-lab/databases/(default)/documents/";
+  const docs = fixtures("historical", "owner").slice(0, 3).map(([path, row]) => ({
+    name: root + path, updateTime: "seed",
+    fields: Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value instanceof Date ?
+      { timestampValue: value.toISOString() } : typeof value === "number" ?
+        { integerValue: String(value) } : { stringValue: value }])),
+  }));
+  const account = { uid: "owner", opening: 0, versions: Object.fromEntries(docs.map(d => [d.name, "seed"])) };
+  expect(reviewHistory(account, docs)).toMatchObject({ balance: 475, income: 500, expense: 25 });
+  expect(() => reviewHistory(account, docs.slice(1))).toThrow();
+  expect(() => reviewHistory(account, [...docs, docs[0]])).toThrow();
+  expect(() => reviewHistory({ ...account, opening: undefined }, docs)).toThrow();
+  expect(() => reviewHistory({ ...account, uid: "other" }, docs)).toThrow();
+  expect(() => reviewHistory(account, [{ ...docs[0], updateTime: "changed" }, ...docs.slice(1)])).toThrow();
+  for (const patch of [{ currencyCode: { stringValue: "USD" } }, { amount: { doubleValue: 0.1 } },
+    { walletId: { stringValue: "other" } }, { uid: { stringValue: "other" } },
+    { moneyVersion: { integerValue: "3" } }, { amount: { integerValue: "501" } }])
+    expect(() => reviewHistory(account, [{ ...docs[0], fields: { ...docs[0].fields, ...patch } }, ...docs.slice(1)])).toThrow();
 });
