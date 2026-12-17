@@ -12,6 +12,11 @@ export const themes = {
     income: "#006846", expense: "#AF213F", veil: "rgba(15,12,36,0.45)",
   },
 };
+// Supplemental series colors follow the theme's accent, income and expense.
+export const chartColors = {
+  dark: ["#65D3FF", "#FFD078", "#F199E8", "#8BAAFF", "#C2DF73", "#F8AB76", "#77DBC9", "#E1A4FF", "#AAD0F2"],
+  light: ["#006C95", "#855200", "#9A307F", "#364FB1", "#4B6400", "#A04B09", "#006D69", "#8841A1", "#36678B"],
+};
 export type Scheme = keyof typeof themes;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
@@ -23,7 +28,10 @@ export const elevation = {
   },
 };
 export const motion = {
-  quick: 130, standard: 210, pressScale: 0.97,
+  quick: 130, standard: 210, tab: 170, modal: 280, layout: 200,
+  pressScale: 0.97, pressedOpacity: 0.8, disabledOpacity: 0.55,
+  retention: 12, repeatGuard: 330,
+  easing: [0.2, 0, 0, 1] as const,
   spring: { damping: 20, stiffness: 340, mass: 0.7 },
 };
 export const typeScale = {

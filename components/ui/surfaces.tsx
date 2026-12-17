@@ -3,9 +3,14 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { SafeAreaView } from "react-native-safe-area-context";
 import Animated from "react-native-reanimated";
 import { Button } from "./controls";
-import { enter } from "./motion";
+import { enter, useMotionPolicy } from "./motion";
 import { Label, useColors, useLayout } from "./theme";
 import { elevation, radius, space } from "./tokens";
+
+export function Reveal(props: import("react-native").ViewProps) {
+  const { reduced } = useMotionPolicy();
+  return <Animated.View entering={reduced ? undefined : enter} {...props} />;
+}
 
 export function Screen({ children }: React.PropsWithChildren) {
   const c = useColors();
@@ -62,14 +67,15 @@ type Overlay = React.PropsWithChildren<{ visible: boolean; title: string; onClos
 
 export function ModalContainer({ visible, title, onClose, children, sheet }: Overlay & { sheet?: boolean }) {
   const c = useColors();
+  const { reduced } = useMotionPolicy();
   return (
-    <Modal transparent visible={visible} onRequestClose={onClose}>
+    <Modal animationType={reduced ? "none" : "fade"} transparent visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1, backgroundColor: c.veil }}>
         <Pressable accessible={false} onPress={onClose} style={StyleSheet.absoluteFill} />
         <SafeAreaView pointerEvents="box-none" style={{ flex: 1, justifyContent: sheet ? "flex-end" : "center",
           alignItems: "center", paddingHorizontal: sheet ? 0 : space.lg }}>
-          <Animated.View accessibilityViewIsModal entering={enter}
+          <Animated.View accessibilityViewIsModal
             style={[elevation.floating, { width: "100%", maxWidth: sheet ? 640 : 440,
               maxHeight: "90%", backgroundColor: c.surface, borderRadius: radius.lg,
               padding: space.xl, gap: space.lg }]}>

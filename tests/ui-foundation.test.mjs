@@ -17,11 +17,12 @@ vi.mock("react-native", () => {
   return { Text: host, View: host, Pressable: host, ActivityIndicator: host,
     useWindowDimensions: () => ({ width: 320, fontScale: 1.5 }) };
 });
+vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: "div" }));
 vi.mock("expo-font", () => ({ useFonts: () => [false] }));
 vi.mock("@expo-google-fonts/inter/400Regular", () => ({ Inter_400Regular: 1 }));
 vi.mock("@expo-google-fonts/inter/600SemiBold", () => ({ Inter_600SemiBold: 2 }));
 vi.mock("react-native-reanimated", () => ({ default: { View: "div" } }));
-vi.mock("../components/ui/motion", () => ({ enter: undefined, usePressFeedback: () => ({}) }));
+vi.mock("../components/ui/motion", () => ({ enter: undefined, useMotionPolicy: () => ({ reduced: false }), useSelection: () => vi.fn(), usePressFeedback: () => ({}) }));
 
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 

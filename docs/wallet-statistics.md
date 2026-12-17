@@ -1,5 +1,7 @@
 # Wallet and Statistics · Phase 2C
 
+The Phase 2C chart descriptions below are historical. See [current Statistics](development-status.md) and use the [single-command Expo Go lab](phase-2e-acceptance.md) for current testing.
+
 ## Checkpoint and focused review
 
 daedcd7 records 21 reviewed Phase 2B files on cd1476a. The committed tree matched the staged tree, with a clean worktree afterward. Credentials, environment files, exports, inventories, backups and generated bundles were excluded. No remote push. Phase 2C was subsequently committed as 7f78d19.

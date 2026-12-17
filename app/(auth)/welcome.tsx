@@ -4,11 +4,13 @@ import Typo from "@/components/typo"
 import { colors, spacingX, spacingY } from "@/constants/theme"
 import { verticalScale } from "@/utils/styling"
 import { StyleSheet, TouchableOpacity, View } from "react-native"
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated"
+import { enter, useMotionPolicy } from "@/components/ui/motion"
+import Animated from "react-native-reanimated"
 
 import { useRouter } from "expo-router"
 
 const Welcome = () => {
+  const { reduced } = useMotionPolicy()
   const router = useRouter()
   return (
     <ScreenWrapper>
@@ -25,7 +27,6 @@ const Welcome = () => {
           </TouchableOpacity>
 
           <Animated.Image
-            entering={FadeIn.duration(300)}
             source={require("@/public/images/welcome.png")}
             style={styles.welcomeImage}
             resizeMode="contain"
@@ -33,9 +34,8 @@ const Welcome = () => {
         </View>
 
         {/* footer area */}
-        <View style={styles.footer}>
-          <Animated.View
-            entering={FadeInDown.duration(300).springify().damping(50)}
+        <Animated.View entering={reduced ? undefined : enter} style={styles.footer}>
+          <View
             style={{ alignItems: "center" }}
           >
             <Typo size={30} fontWeight={"800"} color={colors.textLight}>
@@ -44,12 +44,8 @@ const Welcome = () => {
             <Typo size={30} fontWeight={"800"} color={colors.textLight}>
               of your finances
             </Typo>
-          </Animated.View>
-          <Animated.View
-            entering={FadeInDown.duration(300)
-              .delay(100)
-              .springify()
-              .damping(50)}
+          </View>
+          <View
             style={{ alignItems: "center", gap: 2 }}
           >
             <Typo size={16} color={colors.textLight}>
@@ -58,12 +54,8 @@ const Welcome = () => {
             <Typo size={16} color={colors.textLight}>
               lifestyle in future
             </Typo>
-          </Animated.View>
-          <Animated.View
-            entering={FadeInDown.duration(300)
-              .delay(200)
-              .springify()
-              .damping(50)}
+          </View>
+          <View
             style={styles.buttonContainer}
           >
             {/* custom buttom from components */}
@@ -72,8 +64,8 @@ const Welcome = () => {
                 Get Started
               </Typo>
             </ButtonComponent>
-          </Animated.View>
-        </View>
+          </View>
+        </Animated.View>
       </View>
     </ScreenWrapper>
   )

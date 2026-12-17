@@ -1,5 +1,4 @@
-import { usePreferences } from "@/context/preferences";
-import * as Haptics from "expo-haptics";
+import { useSelection } from "./ui/motion";
 import type React from "react";
 import {
 	ActivityIndicator,
@@ -31,11 +30,9 @@ const Button = ({
 	onPress,
 	...props
 }: ButtonProps) => {
-	const preferences = usePreferences();
+	const tick = useSelection();
 	const handlePress = (event: any) => {
-		if (preferences?.haptics !== false && !preferences?.reduceMotion && !preferences?.systemReduced) {
-			void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-		}
+		tick();
 		if (onPress) {
 			onPress(event);
 		}
@@ -45,6 +42,7 @@ const Button = ({
 
 	return (
 		<Pressable
+			accessibilityRole="button" accessibilityState={{ busy: loading, disabled: !!isButtonDisabled }}
 			onPress={handlePress}
 			disabled={isButtonDisabled}
 			style={({ pressed }) => [
@@ -68,7 +66,7 @@ export default Button;
 
 const styles = StyleSheet.create({
 	buttonBase: {
-		height: verticalScale(52),
+		minHeight: Math.max(48, verticalScale(52)),
 		borderRadius: radius._17,
 		borderCurve: "continuous",
 		justifyContent: "center",
@@ -90,7 +88,6 @@ const styles = StyleSheet.create({
 		elevation: 6, // Android
 	},
 	buttonPressed: {
-		transform: [{ scale: 0.98 }],
 		backgroundColor: colors.primaryDark, // Darker purple on press
 		shadowOffset: { width: 0, height: 1 },
 		shadowOpacity: 0.1,

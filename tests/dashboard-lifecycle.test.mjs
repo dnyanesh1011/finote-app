@@ -28,7 +28,7 @@ vi.mock("firebase/firestore", () => ({
   },
 }));
 vi.mock("expo-router", () => {
-  const router = { push: state.push, replace: vi.fn() };
+  const router = { push: state.push, navigate: state.push, replace: vi.fn() };
   const Tabs = () => h(Home);
   Tabs.Screen = function TabScreen() { return null; };
   return { Tabs, router, useRouter: () => router };
@@ -47,7 +47,7 @@ vi.mock("@expo-google-fonts/inter/400Regular", () => ({ Inter_400Regular: 1 }));
 vi.mock("@expo-google-fonts/inter/600SemiBold", () => ({ Inter_600SemiBold: 2 }));
 vi.mock("react-native-reanimated", () => ({ default: { View: "Animated" } }));
 vi.mock("@/components/ui/motion", () => ({
-  enter: null, reflow: null, usePressFeedback: () => ({ tick: vi.fn() }),
+  enter: null, reflow: null, useMotionPolicy: () => ({ reduced: false }), useSelection: () => vi.fn(), usePressFeedback: () => ({ tick: vi.fn() }),
 }));
 vi.mock("phosphor-react-native", () => ({
   Eye: "Eye", EyeSlash: "EyeSlash", Moon: "Moon", Sun: "Sun", MagnifyingGlass: "Search",
@@ -81,11 +81,28 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
     expect(activity.query.filters).toEqual([["uid", "==", "Alice"], ["date", "desc"], 30]);
     expect(text()).toContain("Loading balance");
     expect(text()).not.toContain("0.00");
+    expect(text()).not.toContain("Balance unavailable");
+    for (const entries of [[], [{ id: "old", amount: 42 }], [{ id: "broken", moneyVersion: 2, currencyCode: "INR" }]]) {
+      act(() => wallets.next(snapshot(entries)));
+      expect(text()).toContain("Balance unavailable");
+      expect(text()).not.toContain("0.00");
+      expect(text()).not.toContain("42.00");
+    }
+    press("Review wallets");
+    expect(state.push).toHaveBeenCalledWith("/(tabs)/wallet");
+    state.push.mockClear();
+    act(() => wallets.next(snapshot([{ id: "legacy", amount: 475 }, { id: "new", moneyVersion: 2,
+      currencyCode: "INR", amountMinorUnits: 0, totalIncomeMinorUnits: 0, totalExpensesMinorUnits: 0 }])));
+    expect(text()).toContain("Partial totals only");
+    expect(text()).toContain("Confirmed balance");
+    expect(text()).toContain("INR 0.00");
+    expect(text()).not.toContain("475.00");
     const items = fixtures(3);
     act(() => activity.next(snapshot(items)));
     act(() => wallets.next(snapshot([{ id: "wallet", moneyVersion: 2, currencyCode: "USD",
       amountMinorUnits: 1234, totalIncomeMinorUnits: 1234, totalExpensesMinorUnits: 0 }])));
     expect(text()).toContain("USD 12.34");
+    expect(text()).not.toContain("Balance unavailable");
     const before = state.renders;
     press("Hide balances");
     expect(text()).not.toContain("USD 12.34");

@@ -3,7 +3,6 @@ import React, { memo, useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
-import Animated from "react-native-reanimated";
 import { CaretRight, Eye, EyeSlash, Wallet as WalletIcon } from "phosphor-react-native";
 import { Feed, historyFor, Wallet, walletCurrency } from "@/utils/analytics";
 import { Activity, ActivityRow, walletSummary } from "@/utils/dashboard";
@@ -11,7 +10,6 @@ import { isCloudinarySecureUrl } from "@/utils/money";
 import { amountText } from "./ui/amount";
 import { Button, IconButton } from "./ui/controls";
 import { FinancialCard, Money } from "./ui/finance";
-import { enter, reflow } from "./ui/motion";
 import { EmptyState, ErrorState, Screen } from "./ui/surfaces";
 import { Label, ThemeProvider, useColors } from "./ui/theme";
 import { Scheme, space, radius } from "./ui/tokens";
@@ -35,7 +33,7 @@ const Card = memo(function Card({ wallet, hidden, select }: {
   return <View style={{ marginBottom: space.sm }}>
     <Tile label={wallet.name + ", " + balance + ", view history"} onPress={() => select(wallet.id)}>
       <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
-        {image ? <Image source={wallet.image} style={{ width: 44, height: 44, borderRadius: radius.md }} /> :
+        {image ? <Image recyclingKey={wallet.id} source={wallet.image} style={{ width: 44, height: 44, borderRadius: radius.md }} /> :
           <View style={{ padding: space.md, borderRadius: radius.md, backgroundColor: c.raised }}>
             <WalletIcon size={22} color={c.accent} />
           </View>}
@@ -65,7 +63,7 @@ function Content({ wallets, history, selected, select, form, edit, scheme, chang
     <Card wallet={item} hidden={hidden} select={select} />, [hidden, select]);
   const Visibility = hidden ? Eye : EyeSlash;
   const ready = !wallets.loading && !wallets.error;
-  const header = <Animated.View entering={enter} layout={reflow} style={section}>
+  const header = <View style={section}>
     <Title title={selected?.name ?? "Wallets"} scheme={scheme} change={change} />
     {selected && <Button secondary label="All wallets" onPress={() => select("")} />}
     <Pending label="wallets" feed={wallets} />
@@ -90,7 +88,7 @@ function Content({ wallets, history, selected, select, form, edit, scheme, chang
         {selected ? "History · UTC" : "My wallets"}</Label>}
       {selected && <Pending label="wallet history" feed={history} />}
     </>}
-  </Animated.View>;
+  </View>;
   return <Screen>{selected ?
     <Ledger items={items} edit={edit} header={header} empty={!history.loading && !history.error} /> :
     <FlashList data={wallets.data} keyExtractor={walletKey} renderItem={render} extraData={hidden}

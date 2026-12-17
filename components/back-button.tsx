@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 import { CaretLeft } from "phosphor-react-native";
 import { StyleSheet, TouchableOpacity } from "react-native";
 import { colors, radius } from "@/constants/theme";
@@ -12,16 +12,14 @@ const BackButton = ({
 }: any) => {
   const router = useRouter();
 
+  const navigation = useNavigation();
   const handleBack = () => {
-    router.setParams({});
-    setTimeout(() => {
-      router.back();
-    }, 50);
+    if (navigation.isFocused() && router.canGoBack()) router.back();
   };
 
   return (
     <TouchableOpacity
-      onPress={handleBack}
+      accessibilityRole="button" accessibilityLabel="Back" onPress={handleBack}
       style={[styles.button, style]}
       activeOpacity={0.7}
     >
@@ -38,6 +36,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     borderRadius: radius._12,
     borderCurve: "continuous",
-    padding: 5,
+    padding: 5, minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center",
   },
 });

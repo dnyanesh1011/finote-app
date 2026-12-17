@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { AccessibilityInfo, findNodeHandle, Keyboard, Pressable, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { Moon, Sun } from "phosphor-react-native";
 import Animated from "react-native-reanimated";
@@ -11,7 +11,6 @@ import { Scheme, space, radius } from "./ui/tokens";
 import { usePressFeedback } from "./ui/motion";
 import { Activity, ActivityRow, activityRows } from "@/utils/dashboard";
 import type { Feed } from "@/utils/analytics";
-import { verticalScale } from "@/utils/styling";
 
 export function Title({ title, scheme, change }: {
   title: string; scheme: Scheme; change: (mode: Scheme) => void;
@@ -22,13 +21,13 @@ export function Title({ title, scheme, change }: {
     icon={<Icon color={useColors().accent} />} onPress={() => change(next)} />} />;
 }
 
-export function Tile({ label, onPress, selected, children }: React.PropsWithChildren<{
-  label: string; selected?: boolean; onPress: () => void;
+export function Tile({ trigger, label, onPress, selected, children }: React.PropsWithChildren<{
+  trigger?: React.RefObject<View | null>; label: string; selected?: boolean; onPress: () => void;
 }>) {
   const c = useColors();
   const feedback = usePressFeedback();
   return <Animated.View style={feedback.style}>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }}
+    <Pressable ref={trigger} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }}
       onPressIn={() => feedback.press(true)} onPressOut={() => feedback.press(false)}
       onPress={() => { feedback.tick(); onPress(); }}
       style={({ pressed }) => ({ minHeight: 48, padding: space.md, gap: space.sm,
@@ -45,7 +44,7 @@ export function Pending({ feed, label }: { feed: Feed<unknown>; label: string })
   return null;
 }
 
-export const inset = { paddingTop: space.lg, paddingBottom: Math.max(128, verticalScale(125)) };
+export const inset = { paddingTop: space.lg, paddingBottom: space.xl };
 export const section = { gap: space.lg, paddingBottom: space.lg };
 
 const key = (item: ActivityRow) => item.id;
@@ -54,7 +53,7 @@ export function Ledger({ items, header, edit, empty }: {
 }) {
   const rows = useMemo(() => activityRows(items), [items]);
   const render = useCallback(({ item }: { item: ActivityRow }) => <Row {...item} edit={edit} />, [edit]);
-  return <FlashList data={rows} keyExtractor={key} renderItem={render}
+  return <FlashList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" data={rows} keyExtractor={key} renderItem={render}
     contentContainerStyle={inset} ListHeaderComponent={header}
     ListEmptyComponent={empty ? <EmptyState title="No transactions" hint="No activity matches this view." /> : null} />;
 }
@@ -63,9 +62,21 @@ export function Picker({ label, value, options, onChange }: {
   label: string; value: string; options: { id: string; name: string }[]; onChange: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = React.useRef<View>(null);
+  const wasOpen = React.useRef(false);
+  React.useEffect(() => {
+    const restore = wasOpen.current && !open;
+    wasOpen.current = open;
+    if (!restore) return;
+    const frame = requestAnimationFrame(() => {
+      const id = findNodeHandle(trigger.current);
+      if (id != null) AccessibilityInfo.setAccessibilityFocus(id);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
   const name = options.find(option => option.id === value)?.name ?? "Choose";
   return <>
-    <Tile label={label + ", " + name + ", change"} onPress={() => setOpen(true)}>
+    <Tile trigger={trigger} label={label + ", " + name + ", change"} onPress={() => { Keyboard.dismiss(); setOpen(true); }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Label tone="muted" variant="caption">{label}</Label>
         <Label variant="label" style={{ flex: 1 }}>{name}</Label>

@@ -1,3 +1,4 @@
+import { useSubmission } from "@/hooks/use-submission"
 import { usePreferences, useVisibility } from "@/context/preferences"
 import BackButton from "@/components/back-button"
 import ButtonComponent from "@/components/button"
@@ -27,9 +28,9 @@ import {
   utcMidnightFromPickerDate,
 } from "@/utils/reporting-date"
 import DateTimePicker from "@react-native-community/datetimepicker"
-import { useLocalSearchParams, useRouter } from "expo-router"
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
 import * as Icons from "phosphor-react-native"
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useState } from "react"
 import {
   Alert,
   Platform,
@@ -59,7 +60,8 @@ const TransactionModal = () => {
   const [loading, setLoading] = useState(false)
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [submissionId] = useState(createTransactionId)
-  const submitting = useRef(false)
+  const navigation = useNavigation()
+  const submission = useSubmission(user?.uid, () => navigation.isFocused())
   const router = useRouter()
 
   const { data: wallets, loading: walletLoading, error: walletError } = useWallets()
@@ -95,7 +97,7 @@ const TransactionModal = () => {
 
   //onsublmit function
   const onSubmit = async () => {
-    if (submitting.current) return
+    if (!submission.active()) return
     const { type, amount, description, category, date, walletId, image } =
       transaction
     if (
@@ -125,14 +127,17 @@ const TransactionModal = () => {
 
     // include transaction id
     if (oldTransaction?.id) transactionData.id = oldTransaction.id
-    submitting.current = true
+    if (!submission.begin()) return
+    let saved = false
     setLoading(true)
     try {
       const result = await createOrUpdateTransaction(
         transactionData,
         submissionId,
       )
-      if (result.success) {
+      saved = result.success
+      if (!submission.active()) return
+      if (saved) {
         router.back()
         Alert.alert(
           "Transaction",
@@ -144,26 +149,33 @@ const TransactionModal = () => {
         Alert.alert("Transaction", result.msg || "Could not save transaction.")
       }
     } finally {
-      submitting.current = false
-      setLoading(false)
+      if (!saved) {
+        submission.retry()
+        if (submission.active()) setLoading(false)
+      }
     }
   }
 
   const OnDelete = async () => {
-    if (!oldTransaction?.id || submitting.current) return
-    submitting.current = true
+    if (!oldTransaction?.id) return
+    if (!submission.begin()) return
+    let saved = false
     setLoading(true)
     try {
       const result = await deleteTransaction(oldTransaction.id)
-      if (result.success) {
+      saved = result.success
+      if (!submission.active()) return
+      if (saved) {
         router.back()
         Alert.alert("Transaction", "Transaction deleted successfully")
       } else {
         Alert.alert("Transaction", result.msg || "Could not delete transaction.")
       }
     } finally {
-      submitting.current = false
-      setLoading(false)
+      if (!saved) {
+        submission.retry()
+        if (submission.active()) setLoading(false)
+      }
     }
   }
 
@@ -194,6 +206,7 @@ const TransactionModal = () => {
   //   return null;
   // };
 
+  if (!submission.valid) return null
   return (
     <ModalWrapper>
       <View style={styles.container}>
@@ -204,7 +217,7 @@ const TransactionModal = () => {
         />
 
         {/* Form */}
-        <ScrollView
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.form}
         >
@@ -403,6 +416,7 @@ const TransactionModal = () => {
       <View style={styles.footer}>
         {oldTransaction?.id && !loading && (
           <ButtonComponent
+            accessibilityRole="button" accessibilityLabel="Delete transaction"
             onPress={showDeleteAlert}
             style={{
               backgroundColor: colors.rose,

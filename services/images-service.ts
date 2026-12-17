@@ -23,6 +23,8 @@ export const uploadFileToCloudinary = async (
     | string,
   folderName: string
 ): Promise<{ success: boolean; data?: string | null; msg?: string }> => {
+  if (typeof __DEV__ !== "undefined" && __DEV__ && process.env.EXPO_PUBLIC_FINOTE_LAN)
+    return { success: false, msg: "Local testing disables uploads." };
   try {
     if (!file) return { success: true, data: null };
     if (typeof file === "string") {

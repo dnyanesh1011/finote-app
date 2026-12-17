@@ -4,13 +4,11 @@ import { Image } from "expo-image";
 import Constants from "expo-constants";
 import { ArrowLeft, ArrowUpRight, CaretRight, ChartBar, FileArrowDown, GearSix,
   MagnifyingGlass, Percent, UsersThree, Wallet } from "phosphor-react-native";
-import Animated from "react-native-reanimated";
 import { usePreferences, useVisibility } from "@/context/preferences";
 import { isCloudinarySecureUrl } from "@/utils/money";
 import type { UserType } from "@/types";
 import { inset, Picker, section, Tile } from "./ledger";
 import { Button, Field, IconButton, Segments } from "./ui/controls";
-import { enter, reflow } from "./ui/motion";
 import { Header, Screen } from "./ui/surfaces";
 import { Label, useColors } from "./ui/theme";
 import { radius, space } from "./ui/tokens";
@@ -23,12 +21,12 @@ type Back = { back: () => void };
 export function Page({ title, back, children }: React.PropsWithChildren<{ title: string; back?: () => void }>) {
   const c = useColors();
   return <Screen>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={inset}>
-      <Animated.View entering={enter} style={section}>
+    <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={inset}>
+      <View style={section}>
         <Header title={title} action={back && <IconButton label="Back" onPress={back}
           icon={<ArrowLeft color={c.ink} size={21} />} />} />
         {children}
-      </Animated.View>
+      </View>
     </ScrollView>
   </Screen>;
 }
@@ -60,13 +58,14 @@ const groups = [
   ["Preferences", [["settings", "Settings", GearSix]]],
 ] as const;
 
-export function More({ user, go }: { user: UserType; go: Navigate }) {
+export function More({ user, go, extra }: { user: UserType; go: Navigate; extra?: React.ReactNode }) {
   const c = useColors();
   return <Page title="More">
     <Tile label={"Open profile, " + (user?.name || user?.email || "My account")} onPress={() => go("profile")}>
       <Identity user={user} />
       <Label variant="caption" tone="accent">View and edit profile</Label>
     </Tile>
+    {extra}
     {groups.map(([title, entries]) => <View key={title} style={{ gap: space.sm }}>
       <Label variant="label" accessibilityRole="header" tone="muted">{title}</Label>
       {entries.map(([key, title, Icon]) => <Tile key={key} label={title} onPress={() => go(key)}>
@@ -86,14 +85,20 @@ export function Profile({ user, go, back, logout }: Back & {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const active = useRef(true);
+  const locked = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   function confirm() {
     Alert.alert("Sign out?", "You will need to sign in again to access this account.", [
       { text: "Cancel", style: "cancel" },
       { text: "Sign out", style: "destructive", onPress: async () => {
-        if (!active.current) return;
+        if (!active.current || locked.current) return;
+        locked.current = true;
         setBusy(true);
-        try { setFailed(!await logout()); } catch { setFailed(true); } finally { setBusy(false); }
+        try {
+          const ok = await logout();
+          if (active.current) setFailed(!ok);
+        } catch { if (active.current) setFailed(true); }
+        finally { locked.current = false; if (active.current) setBusy(false); }
       } },
     ]);
   }
@@ -113,14 +118,20 @@ export function EditProfile({ user, back, save }: Back & { user: UserType; save:
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const active = useRef(true);
+  const locked = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   async function submit() {
-    if (!name.trim() || busy) return;
+    if (!name.trim() || !active.current || locked.current) return;
+    locked.current = true;
     setBusy(true);
     try {
-      if (!await save(name.trim())) setFailed(true);
-      else if (active.current) back();
-    } catch { setFailed(true); } finally { setBusy(false); }
+      const ok = await save(name.trim());
+      if (active.current) {
+        if (ok) back();
+        else setFailed(true);
+      }
+    } catch { if (active.current) setFailed(true); }
+    finally { locked.current = false; if (active.current) setBusy(false); }
   }
   return <Page title="Edit profile" back={back}>
     <Identity user={user} />
@@ -155,14 +166,14 @@ export function Settings({ back }: Back) {
     <Segments options={["System", "Light", "Dark"] as const}
       value={prefs.theme === "system" ? "System" : prefs.theme === "light" ? "Light" : "Dark"}
       onChange={mode => prefs.update({ theme: mode === "System" ? "system" : mode === "Light" ? "light" : "dark" })} />
-    <Animated.View layout={reflow} style={{ backgroundColor: c.surface, borderRadius: radius.md, padding: space.lg }}>
+    <View style={{ backgroundColor: c.surface, borderRadius: radius.md, padding: space.lg }}>
       <Toggle label="Hide financial amounts" checked={visibility.hidden} disabled={!visibility.ready}
         change={visibility.setHidden} />
       <Label variant="caption" tone="muted">For this account on this device. Editing forms and exports still contain amounts.</Label>
       <Toggle label="Haptic feedback" checked={prefs.haptics} change={haptics => prefs.update({ haptics })} />
       <Toggle label="Reduce motion" checked={prefs.reduceMotion} change={reduceMotion => prefs.update({ reduceMotion })} />
       <Label variant="caption" tone="muted">System motion restrictions always apply.</Label>
-    </Animated.View>
+    </View>
     <Picker label="Numbers" value={prefs.locale} options={formats}
       onChange={locale => { if (locale === "currency" || locale === "en-IN" || locale === "en-US") prefs.update({ locale }); }} />
     {(prefs.failed || visibility.failed) && <Label accessibilityRole="alert" tone="expense">

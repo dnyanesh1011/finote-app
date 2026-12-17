@@ -24,6 +24,10 @@ function time(t: Activity) {
     t.date instanceof Date ? t.date.getTime() : t.date?.toMillis?.() ?? NaN;
 }
 
+export function activityYear(item: Activity) {
+  return String(new Date(time(item)).getUTCFullYear());
+}
+
 export function partition(items: Activity[], wallets: Wallet[], period: ReportingPeriod, now: Date) {
   const lookup = new Map(wallets.map(w => [w.id, w]));
   const groups = new Map<string, Activity[]>();

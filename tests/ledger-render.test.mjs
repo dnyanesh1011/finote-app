@@ -1,38 +1,10 @@
-import React, { createElement as h } from "react";
+import "./ledger-hosts.mjs";
+import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { Statistics } from "../components/statistics";
 import { Wallets } from "../components/wallets";
 import { ledgerFixtures, instant } from "../dev/ledger-fixtures";
-
-vi.mock("react-native", () => {
-  function Host({ children, accessibilityRole, accessibilityLabel }) {
-    return h("div", { role: accessibilityRole, "aria-label": accessibilityLabel }, children);
-  }
-  return { View: Host, Text: Host, Pressable: Host, StyleSheet: {}, useColorScheme: () => "dark",
-    useWindowDimensions: () => ({ width: 320, fontScale: 2 }) };
-});
-vi.mock("@shopify/flash-list", () => ({
-  FlashList: ({ data, ListHeaderComponent, ListEmptyComponent, renderItem, keyExtractor }) =>
-    h("div", {}, ListHeaderComponent, data.length ? data.slice(0, 10).map(item =>
-      h(React.Fragment, { key: keyExtractor(item) }, renderItem({ item }))) : ListEmptyComponent),
-}));
-vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: "div" }));
-vi.mock("expo-status-bar", () => ({ StatusBar: () => null }));
-vi.mock("expo-image", () => ({ Image: "img" }));
-vi.mock("expo-font", () => ({ useFonts: () => [false] }));
-vi.mock("@expo-google-fonts/inter/400Regular", () => ({ Inter_400Regular: 1 }));
-vi.mock("@expo-google-fonts/inter/600SemiBold", () => ({ Inter_600SemiBold: 2 }));
-vi.mock("@/utils/styling", () => ({ verticalScale: n => n }));
-vi.mock("@/constants/data", () => ({ expenseCategories: {} }));
-vi.mock("@/components/ui/motion", () => ({
-  enter: undefined, reflow: undefined, usePressFeedback: () => ({}),
-}));
-vi.mock("react-native-reanimated", () => ({ default: { View: ({ children }) => h("div", {}, children) } }));
-vi.mock("phosphor-react-native", () => ({
-  Eye: "i", EyeSlash: "i", Moon: "i", Sun: "i", ArrowDownLeft: "i", ArrowUpRight: "i",
-  CaretRight: "i", Wallet: "i",
-}));
 
 const feed = { loading: false, error: null, retry: vi.fn() };
 it.each([0, 10, 100, 1000])("renders accessible wallet and chart headers for %i rows", count => {

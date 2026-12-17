@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useSubmission } from "@/hooks/use-submission";
+import React, { useRef, useState } from "react";
 import { Alert, ScrollView } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useNavigation, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/context/auth-context";
 import { useWallets } from "@/context/wallet-feed";
 import { createOrUpdateWallet, deleteWallet } from "@/services/wallet-service";
@@ -23,7 +24,7 @@ export default function WalletModal() {
   if (!uid || owner.current !== uid) return null;
   return <ThemeProvider scheme={scheme === "light" ? "light" : "dark"}>
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[inset, section]}>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[inset, section]}>
         <Header title={id ? "Edit wallet" : "New wallet"} />
         {id && !wallet ? <>
           <Pending feed={feed} label="wallet" />
@@ -41,30 +42,29 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
   const [currency, setCurrency] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const active = useRef(true);
-  const lock = useRef(false);
-  useEffect(() => {
-    active.current = true;
-    return () => { active.current = false; };
-  }, []);
+  const navigation = useNavigation();
+  const submission = useSubmission(uid, () => navigation.isFocused());
 
   async function submit(remove = false) {
-    if (!active.current || lock.current) return;
-    lock.current = true;
+    if (!submission.begin()) return;
+    let saved = false;
     setBusy(true);
     setError("");
     try {
       const result = remove && wallet ? await deleteWallet(wallet.id) :
         await createOrUpdateWallet({ uid, name: name.trim(), image,
           ...(wallet ? { id: wallet.id } : { currencyCode: currency }) });
-      if (!active.current) return;
+      saved = result.success;
+      if (!submission.active()) return;
       if (result.success) router.back();
       else setError(result.msg || "Could not update this wallet.");
     } catch {
-      if (active.current) setError("Wallet unavailable. Please try again.");
+      if (submission.active()) setError("Wallet unavailable. Please try again.");
     } finally {
-      lock.current = false;
-      if (active.current) setBusy(false);
+      if (!saved) {
+        submission.retry();
+        if (submission.active()) setBusy(false);
+      }
     }
   }
 

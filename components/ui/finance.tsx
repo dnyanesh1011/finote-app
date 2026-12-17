@@ -1,8 +1,7 @@
 import { usePreferences, useVisibility } from "@/context/preferences";
 import React, { memo, ReactNode } from "react";
+import { Reveal } from "./surfaces";
 import { Pressable, View } from "react-native";
-import Animated from "react-native-reanimated";
-import { enter } from "./motion";
 import { amountText, MoneyProps } from "./amount";
 import { Label, useColors, useLayout } from "./theme";
 import { radius, space } from "./tokens";
@@ -34,9 +33,9 @@ export function FinancialCard({ title, children, hidden, action, ...amount }: Re
         <Label tone="muted" variant="label" style={{ flex: 1 }}>{title}</Label>
         {action}
       </View>
-      <Animated.View key={hidden ? "private" : "visible"} entering={enter}>
-        {hidden ? <Label variant="display" accessibilityLabel="Balance hidden">••••••</Label> : <Money large {...amount} />}
-      </Animated.View>
+      <View>
+        {hidden ? <Label variant="display" accessibilityLabel="Balance hidden">••••••</Label> : <Reveal><Money large {...amount} /></Reveal>}
+      </View>
       {children}
     </View>
   );
@@ -60,7 +59,9 @@ export const TransactionRow = memo(function TransactionRow({ title, detail, icon
           <Label variant="label">{title}</Label>
           <Label variant="caption" tone="muted">{detail}</Label>
         </View>
-        <Money {...amount} />
+        <Label variant="label" tone={amount.direction} style={{ fontVariant: ["tabular-nums"], flexShrink: 1 }}>
+          {text}
+        </Label>
       </View>
     </Pressable>
   );

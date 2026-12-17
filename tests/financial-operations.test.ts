@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import {
+  vi,
   afterAll,
   beforeAll,
   beforeEach,
@@ -698,6 +699,100 @@ describe("atomic financial operations", () => {
       expect(deletion.success).toBe(true);
       expect(creation.success).toBe(false);
       expect(walletSnapshot.exists()).toBe(false);
+    }
+  });
+
+  it("uses the real wallet service for create, rename, income, reversal and empty deletion", async () => {
+    const db = ownerDb();
+    vi.doMock("@/config/firebase", () => ({ auth: { currentUser: { uid: "owner-a" } }, firestore: db }));
+    try {
+      const { createOrUpdateWallet, deleteWallet } = await import("../services/wallet-service");
+      const created = await createOrUpdateWallet({ name: "Demo", uid: "owner-a", currencyCode: "INR", image: null });
+      expect(created.success, JSON.stringify(created)).toBe(true);
+      const id = created.data.id;
+      expect((await createOrUpdateWallet({ id, name: "Renamed", image: null })).success).toBe(true);
+      expect((await create(db, input({ walletId: id, amount: 20000 }), "whole")).success).toBe(true);
+      expect(await readWallet(id)).toMatchObject({ name: "Renamed", amountMinorUnits: 2000000, transactionCount: 1 });
+      expect((await deleteWallet(id)).success).toBe(false);
+      expect((await runFinancialDeletion(db, "owner-a", "whole")).success).toBe(true);
+      expect((await deleteWallet(id)).success).toBe(true);
+    } finally {
+      vi.doUnmock("@/config/firebase");
+    }
+  });
+
+  it("replays 20000 income on an owned unversioned Phone pay wallet without a currency", async () => {
+    await seedWallet("phone-pay", { amount: 475, totalIncome: 500, totalExpenses: 25 });
+    await testEnvironment.withSecurityRulesDisabled(async context => {
+      await context.firestore().doc("wallets/phone-pay").update({ name: "Phone pay", image: null });
+    });
+    const result = await create(ownerDb(), input({ walletId: "phone-pay", amount: 20000, uid: "owner-a" }), "integer-legacy");
+    expect(result.success, JSON.stringify(result)).toBe(true);
+    // Characterize the existing compatibility path. USD does not establish historical intent.
+    expect(await readWallet("phone-pay")).toMatchObject({ amountMinorUnits: 2047500, currencyCode: "USD" });
+  });
+
+  it("separates invalid legacy precision from authorization for a 20000 income", async () => {
+    await seedWallet("phone-pay", { amount: 475.25, totalIncome: 500.25, totalExpenses: 25 });
+    const result = await create(ownerDb(), input({ walletId: "phone-pay", amount: 20000 }), "bad-legacy");
+    expect(result).toMatchObject({ success: false, msg: "Legacy amount must be a safe whole major-unit value." });
+    expect(await readWallet("phone-pay")).toMatchObject({ amount: 475.25 });
+  });
+
+  it("separates an unsupported currency from a rule denial on 20000 income", async () => {
+    await seedWallet("phone-pay", { amount: 475, totalIncome: 500, totalExpenses: 25 });
+    await testEnvironment.withSecurityRulesDisabled(async context => {
+      await context.firestore().doc("wallets/phone-pay").update({ currencyCode: "JPY" });
+    });
+    const result = await create(ownerDb(), input({ walletId: "phone-pay", amount: 20000 }), "wrong-unit");
+    expect(result).toMatchObject({ success: false, msg: "Currency JPY is not enabled for financial records." });
+    expect(await readWallet("phone-pay")).toMatchObject({ amount: 475 });
+  });
+
+  it("denies an integer income when a v2 wallet has an existing incompatible expense projection", async () => {
+    await seedWallet("phone-pay", { amount: 1, totalIncome: 1.29, totalExpenses: 0.29, transactionCount: 2 });
+    await testEnvironment.withSecurityRulesDisabled(async context => {
+      await context.firestore().doc("wallets/phone-pay").update({
+        currencyCode: "INR", moneyVersion: 2, amountMinorUnits: 100, totalIncomeMinorUnits: 129, totalExpensesMinorUnits: 29,
+      });
+    });
+    const result = await create(ownerDb(), input({ walletId: "phone-pay", amount: 20000 }), "prior-expense");
+    expect(result).toMatchObject({ success: false, msg: "You do not have permission to complete this financial change." });
+    expect(await readWallet("phone-pay")).toMatchObject({ amount: 1, transactionCount: 2 });
+    expect((await getDoc(doc(ownerDb(), "transactions", "prior-expense"))).exists()).toBe(false);
+  });
+
+  it("denies a 20000 income on a foreign historical wallet", async () => {
+    await seedWallet("phone-pay", { uid: "other", amount: 475, totalIncome: 500, totalExpenses: 25 });
+    const result = await create(ownerDb(), input({ walletId: "phone-pay", amount: 20000 }), "foreign-legacy");
+    expect(result).toMatchObject({ success: false, msg: "You do not have permission to complete this financial change." });
+    expect((await getDoc(doc(ownerDb(), "transactions", "foreign-legacy"))).exists()).toBe(false);
+  });
+
+  it.each([
+    { opening: 21, amount: 0.29, denied: true }, // Only the transaction projection fails.
+    { opening: 25, amount: 0.04, denied: true }, // Only wallet projections fail.
+    { opening: 0, amount: 0.04, denied: false },
+    { opening: 0, amount: 1.25, denied: false },
+  ])("checks rule projections from $opening minor units plus $amount", async ({ opening, amount, denied }) => {
+    await seedWallet("wallet-a", { transactionCount: 0 });
+    await testEnvironment.withSecurityRulesDisabled(async context => {
+      await context.firestore().doc("wallets/wallet-a").update({
+        moneyVersion: 2, currencyCode: "INR", amount: opening / 100, totalIncome: opening / 100,
+        amountMinorUnits: opening, totalIncomeMinorUnits: opening, totalExpensesMinorUnits: 0,
+      });
+    });
+    const db = ownerDb();
+    const result = await create(db, input({ amount, uid: "owner-a" }), "projection");
+    const stored = await getDoc(doc(db, "transactions", "projection"));
+    if (denied) {
+      // Characterize the current rule denial until projection compatibility is reviewed.
+      expect(result).toMatchObject({ success: false, msg: "You do not have permission to complete this financial change." });
+      expect(stored.exists()).toBe(false);
+      expect(await readWallet()).toMatchObject({ amountMinorUnits: opening, totalIncomeMinorUnits: opening, transactionCount: 0 });
+    } else {
+      expect(result.success, JSON.stringify(result)).toBe(true);
+      expect(stored.data()).toMatchObject({ amountMinorUnits: amount * 100, currencyCode: "INR" });
     }
   });
 

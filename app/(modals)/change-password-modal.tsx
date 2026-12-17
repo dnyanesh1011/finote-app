@@ -66,7 +66,7 @@ const ChangePasswordModal = () => {
           leftIcon={<BackButton />}
           style={{ marginBottom: spacingY._10 }}
         />
-        <ScrollView contentContainerStyle={styles.form}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
           <View style={styles.inputContainer}>
             <Typo color={colors.neutral200}>Old password</Typo>
             <Input

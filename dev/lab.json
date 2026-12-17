@@ -1,0 +1,15 @@
+{
+  "project": "demo-finote-lab",
+  "auth": 9199,
+  "store": 8180,
+  "control": 9188,
+  "scenarios": {
+    "standard": "Standard",
+    "empty": "Empty",
+    "historical": "Historical",
+    "mixed": "Mixed currencies",
+    "large": "1,000 transactions",
+    "loading": "Loading",
+    "error": "Error and retry"
+  }
+}

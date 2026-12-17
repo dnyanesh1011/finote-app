@@ -1,22 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { Alert, BackHandler } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Destination, EditProfile, More, Profile, Settings } from "@/components/account";
 import { Exchange, Search } from "@/components/discovery";
 import { Calculator, ExportForm } from "@/components/tools";
-import PreferenceRoot from "@/components/preference-root";
-import { AccountVisibility, PreferencesProvider } from "@/context/preferences";
-import { dateRange, transactionCsv } from "@/utils/utilities";
+import { saveDeviceCsv } from "@/services/device-csv";
+import { dateRange } from "@/utils/utilities";
 import { ledgerFixtures } from "./ledger-fixtures";
 
-const storage = {
-  getItem: (key: string) => AsyncStorage.getItem("preview." + key),
-  setItem: (key: string, value: string) => AsyncStorage.setItem("preview." + key, value),
-};
-const { data, wallets } = ledgerFixtures(100);
+import { PreviewRoot, count } from "./preview-root";
+const { data, wallets } = ledgerFixtures(count);
+const emptyPage = async () => ({ items: [] });
 const samplePage = async (_uid: string, cursor = 0) => ({
-  items: data.slice(cursor, cursor + 50), cursor: cursor === 0 ? 50 : undefined,
+  items: data.slice(cursor, cursor + 50), cursor: cursor + 50 < data.length ? cursor + 50 : undefined,
 });
 async function sampleQuote(code: string) {
   await new Promise(resolve => setTimeout(resolve, 350));
@@ -26,15 +21,17 @@ async function sampleQuote(code: string) {
     updated: code === "USD" ? now : now - 90000000, received: now };
 }
 const example = () => Alert.alert("Account preview only", "No real account, provider or financial operation.");
-const demoSave = async () => {
-  const csv = transactionCsv("demo", data, dateRange("2026-12-01", "2026-12-31"));
-  return "Synthetic December fixture only · " + csv.length + " characters. No file saved.";
+const demoSave = async (from: string, through: string, active: () => boolean) => {
+  const range = dateRange(from, through);
+  return saveDeviceCsv("demo", range, () => {
+    if (!active()) throw new Error("Preview closed");
+  }, async () => data.filter(item => item.date >= range.start && item.date < range.end));
 };
 
-function Gallery() {
+export function Gallery({ switchUser, uid }: { uid: string; switchUser: () => void }) {
   const [route, show] = useState<Destination | "more">("more");
-  const [name, rename] = useState("Sam · Sample account");
-  const user = { uid: "demo", name, email: "sam@example.invalid" };
+  const [name, rename] = useState(uid === "other" ? "Alex - Sample account" : "Sam · Sample account");
+  const user = { uid, name, email: uid === "other" ? "alex@example.invalid" : "sam@example.invalid" };
   const back = () => show("more");
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -49,12 +46,12 @@ function Gallery() {
     else show(to);
   };
   switch (route) {
-    case "profile": return <Profile user={user} go={go} back={back} logout={async () => { example(); return false; }} />;
+    case "profile": return <Profile user={user} go={go} back={back} logout={async () => { switchUser(); return true; }} />;
     case "edit": return <EditProfile user={user} back={back} save={async value => { rename(value); return true; }} />;
     case "settings": return <Settings back={back} />;
-    case "search": return <Search uid="demo" get={samplePage} wallets={wallets} edit={example} back={back} />;
+    case "search": return <Search uid="demo" get={uid === "demo" ? samplePage : emptyPage} wallets={wallets} edit={example} back={back} />;
     case "rates": return <Exchange back={back} sources={["USD", "INR", "EUR"]} load={sampleQuote} />;
-    case "export": return <ExportForm preview save={demoSave} back={back} />;
+    case "export": return <ExportForm save={uid === "demo" ? demoSave : async () => "No sample data for this account."} back={back} />;
     case "loan":
     case "split": return <Calculator key={route} kind={route} back={back} />;
     default: return <More user={user} go={go} />;
@@ -62,9 +59,5 @@ function Gallery() {
 }
 
 export default function AccountPreview() {
-  return <SafeAreaProvider><PreferencesProvider storage={storage}>
-    <PreferenceRoot><AccountVisibility uid="demo" storage={storage}>
-      <Gallery />
-    </AccountVisibility></PreferenceRoot>
-  </PreferencesProvider></SafeAreaProvider>;
+  return <PreviewRoot>{(switchUser, uid) => <Gallery uid={uid} switchUser={switchUser} />}</PreviewRoot>;
 }

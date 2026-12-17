@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "scripts": {
     "build": "pnpm typecheck",
+    "lab": "node scripts/start-lab.mjs",
+    "lab:check": "node scripts/start-lab.mjs --check",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",

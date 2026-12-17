@@ -1,3 +1,7 @@
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import Animated from "react-native-reanimated";
+import { tabEnter, useMotionPolicy, useSelection } from "./ui/motion";
+import { motion } from "./ui/tokens";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Icons from "phosphor-react-native";
@@ -5,15 +9,17 @@ import {
 	Platform,
 	StyleSheet,
 	Text, // Import Text for the labels
-	TouchableOpacity,
+	Pressable,
 	View,
 } from "react-native";
 import { useColors } from "./ui/theme";
 import { usePreferences } from "@/context/preferences";
 import { scale, verticalScale } from "@/utils/styling";
 
-export default function CustomTabs({ state, descriptors, navigation }: any) {
-	const { bottom } = useSafeAreaInsets();
+export default function CustomTabs({ state, descriptors, navigation }: BottomTabBarProps) {
+	const tick = useSelection();
+	const { reduced } = useMotionPolicy();
+	const { bottom, left, right } = useSafeAreaInsets();
 	const c = useColors();
 	const scheme = usePreferences()?.scheme ?? "dark";
 	const tabbarIcons: any = {
@@ -48,66 +54,67 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
 	};
 
 	return (
-		<View style={[styles.tabBarShadow, { bottom: Math.max(bottom, verticalScale(20)) }]}>
-			<View style={styles.tabBarContainer}>
+		<View style={{ backgroundColor: c.canvas, paddingBottom: Math.max(bottom, verticalScale(12)),
+			paddingLeft: Math.max(left ?? 0, scale(20)), paddingRight: Math.max(right ?? 0, scale(20)) }}>
+			<View style={styles.tabBarShadow}>
+				<View style={styles.tabBarContainer}>
 
-				{Platform.OS === "ios" ? (
-					<BlurView style={styles.blurView} intensity={85} tint={scheme} />
-				) : (
-					<View style={[styles.androidFallback, { backgroundColor: c.surface }]} />
-				)}
+					{Platform.OS === "ios" ? (
+						<BlurView style={styles.blurView} intensity={85} tint={scheme} />
+					) : (
+						<View style={[styles.androidFallback, { backgroundColor: c.surface }]} />
+					)}
 
-				{state.routes.map((route: any, index: any): any => {
-					const { options } = descriptors[route.key];
-					const label =
-						options.tabBarLabel !== undefined
-							? options.tabBarLabel
-							: options.title !== undefined
-								? options.title
-								: route.name;
+					{state.routes.map((route, index) => {
+						const { options } = descriptors[route.key];
+						const label = typeof options.tabBarLabel === "string" ? options.tabBarLabel : options.title ?? route.name;
 
-					const isFocused = state.index === index;
+						const isFocused = state.index === index;
 
-					const onPress = () => {
-						const event = navigation.emit({
-							type: "tabPress",
-							target: route.key,
-							canPreventDefault: true,
-						});
+						const onPress = () => {
+							const event = navigation.emit({
+								type: "tabPress",
+								target: route.key,
+								canPreventDefault: true,
+							});
 
-						if (!isFocused && !event.defaultPrevented) {
-							navigation.navigate(route.name, route.params);
-						}
-					};
+							if (!isFocused && !event.defaultPrevented) {
+								tick();
+								navigation.navigate(route.name, route.params);
+							}
+						};
 
-					const onLongPress = () => {
-						navigation.emit({
-							type: "tabLongPress",
-							target: route.key,
-						});
-					};
+						const onLongPress = () => {
+							navigation.emit({
+								type: "tabLongPress",
+								target: route.key,
+							});
+						};
 
-					const textColor = isFocused ? c.accent : c.muted;
+						const textColor = isFocused ? c.accent : c.muted;
 
-					return (
-						<TouchableOpacity
-							key={route.name}
-							accessibilityState={isFocused ? { selected: true } : {}}
-							accessibilityRole="tab"
-							accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-							testID={options.tabBarButtonTestID}
-							onPress={onPress}
-							onLongPress={onLongPress}
-							style={styles.tabBarItem}
-						>
-							{tabbarIcons[route.name] && tabbarIcons[route.name](isFocused)}
-							{/* Re-enabled labels for a standard iOS feel */}
-							<Text style={[styles.labelText, { color: textColor }]}>
-								{label}
-							</Text>
-						</TouchableOpacity>
-					);
-				})}
+						return (
+							<Pressable
+								key={route.name}
+								accessibilityState={isFocused ? { selected: true } : {}}
+								accessibilityRole="tab"
+								accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+								testID={options.tabBarButtonTestID}
+								onPress={onPress}
+								onLongPress={onLongPress}
+								pressRetentionOffset={motion.retention}
+								style={({ pressed }) => [styles.tabBarItem, pressed && { opacity: motion.pressedOpacity }]}
+							>
+								<Animated.View key={String(isFocused)} entering={isFocused && !reduced ? tabEnter : undefined}>
+									{tabbarIcons[route.name]?.(isFocused)}
+								</Animated.View>
+								<Text style={[styles.labelText, { color: textColor }]}>
+									{label}
+								</Text>
+							</Pressable>
+						);
+					})}
+				</View>
 			</View>
 		</View>
 	);
@@ -115,10 +122,8 @@ export default function CustomTabs({ state, descriptors, navigation }: any) {
 
 const styles = StyleSheet.create({
 	tabBarShadow: {
-		position: "absolute",
-		left: scale(20),
-		right: scale(20),
-		height: Math.max(64, verticalScale(75)),
+		flexShrink: 0,
+		minHeight: Math.max(64, verticalScale(75)),
 		shadowColor: "#000",
 		shadowOffset: {
 			width: 0,
@@ -130,7 +135,7 @@ const styles = StyleSheet.create({
 	},
 	tabBarContainer: {
 		flexDirection: "row",
-		height: "100%",
+		flexGrow: 1,
 		justifyContent: "space-around",
 		alignItems: "center",
 		borderRadius: 37.5,
@@ -153,7 +158,8 @@ const styles = StyleSheet.create({
 		paddingVertical: 4,
 	},
 	labelText: {
-		fontSize: scale(10),
+		textAlign: "center",
+		fontSize: Math.max(11, scale(10)),
 		fontWeight: "500",
 		marginTop: verticalScale(4),
 		letterSpacing: 0.5,

@@ -1,11 +1,10 @@
+import { Reveal } from "./ui/surfaces";
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Platform, View } from "react-native";
-import Animated from "react-native-reanimated";
+import { Alert, Keyboard, Platform, View } from "react-native";
 import { Page } from "./account";
 import { Picker } from "./ledger";
 import { Button, Field } from "./ui/controls";
 import { Money } from "./ui/finance";
-import { enter } from "./ui/motion";
 import { Label, useColors } from "./ui/theme";
 import { radius, space } from "./ui/tokens";
 import { SUPPORTED_CURRENCY_CODES } from "@/utils/money";
@@ -32,6 +31,7 @@ export function Calculator({ kind, back }: Back & { kind: "loan" | "split" }) {
     fail("");
   };
   function calculate() {
+    Keyboard.dismiss();
     try {
       set(borrowing ? loan(amount, rate, count) : split(amount, count));
       fail("");
@@ -49,7 +49,7 @@ export function Calculator({ kind, back }: Back & { kind: "loan" | "split" }) {
       keyboardType="number-pad" value={count} onChangeText={field(duration)} />
     {!!error && <Label accessibilityRole="alert" tone="expense">{error}</Label>}
     <Button label={borrowing ? "Estimate payment" : "Calculate shares"} onPress={calculate} />
-    {output && <Animated.View entering={enter} accessibilityLiveRegion="polite"
+    {output && <Reveal accessibilityLiveRegion="polite"
       style={{ padding: space.lg, backgroundColor: c.surface, gap: space.sm, borderRadius: radius.lg }}>
       {hidden ? <Label>Results hidden in Settings.</Label> : "emi" in output ? <>
         <Label tone="muted">Monthly payment (EMI)</Label>
@@ -68,7 +68,7 @@ export function Calculator({ kind, back }: Back & { kind: "loan" | "split" }) {
         <Label variant="caption">Total allocated</Label>
         <Money currency={currency} minor={output.minor} />
       </>}
-    </Animated.View>}
+    </Reveal>}
     <Label variant="caption" tone="muted">{borrowing ?
       "Estimate for fixed-rate monthly payments. Totals use unrounded payments. Fees, final instalment and lender terms may differ." :
       "Extra minor units go to the first people in order. No money moves and no transaction is created."}</Label>
@@ -102,6 +102,7 @@ export function ExportForm({ back, save, preview }: Back & {
     }
   }
   function confirm() {
+    Keyboard.dismiss();
     try { dateRange(from, through); } catch { set("Check both dates and their order. Use YYYY-MM-DD."); return; }
     Alert.alert("Save sensitive financial data?", "The CSV includes amounts, notes and IDs even when hidden. Choose a private local folder.", [
       { text: "Cancel", style: "cancel" }, { text: "Continue", onPress: run },
@@ -114,6 +115,7 @@ export function ExportForm({ back, save, preview }: Back & {
     <Field editable={!busy} label="Through · YYYY-MM-DD" value={through} onChangeText={end} />
     <View style={{ gap: space.sm }}>
       <Label variant="caption" tone="muted">Avoid edits during export. Import amounts and IDs as text for full precision. The file is unencrypted.</Label>
+      {busy && <Label accessibilityLiveRegion="polite">Preparing export...</Label>}
       {!!message && <Label accessibilityLiveRegion="polite" accessibilityRole="alert">{message}</Label>}
       {Platform.OS === "android" || preview ?
         <Button label={preview ? "Test CSV in memory" : "Save CSV on device"} onPress={confirm} loading={busy} /> :

@@ -1,6 +1,6 @@
 # Finote engineering guide
 
-Read [development status](docs/development-status.md) first. Phase 2D covers Profile, Settings, preferences and utilities. Wait for explicit Phase 2E approval before interaction refinement. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
+Read [development status](docs/development-status.md) first. Phase 2E functional implementation and [Expo Go acceptance](docs/phase-2e-acceptance.md) are complete (22/22). Production remains NO-GO. Use pnpm.cmd lab for unified synthetic Expo Go testing on a trusted private Wi-Fi LAN. Require the LOCAL LAB banner. Never use a normal authenticated launch against an unknown environment. Do not start Phase 2F without explicit approval. Preserve all worktree changes, including untracked files. No further commits or pushes without approval.
 
 ## Architecture and conventions
 
@@ -17,7 +17,7 @@ Read [development status](docs/development-status.md) first. Phase 2D covers Pro
 
 ## Local verification on Windows
 
-Use the installed command shim under Restricted PowerShell. Keep policy unchanged. Use synthetic inputs and the demo-finote emulator only. Vitest disables dotenv loading.
+Use the installed command shim under Restricted PowerShell. Keep policy unchanged. Use synthetic inputs and local emulators only. demo-finote is for regression tests, demo-finote-lab is for the development app. Stop one before starting the other. Vitest disables dotenv loading.
 
 ```powershell
 $env:EXPO_NO_DOTENV='1'

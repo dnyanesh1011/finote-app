@@ -9,7 +9,7 @@ export default function Layout() {
     return null // or <Redirect href="/(auth)/sign-up" />
   }
   return (
-      <Tabs tabBar={CustomTabs} screenOptions={{ headerShown: false }}>
+      <Tabs tabBar={props => <CustomTabs {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="index" options={{ title: "Home" }} />
         <Tabs.Screen name="statistics" options={{ title: "Statistics" }}></Tabs.Screen>
         <Tabs.Screen name="wallet" options={{ title: "Wallet" }}></Tabs.Screen>

@@ -4,23 +4,21 @@ import { Pressable, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { FlashList } from "@shopify/flash-list";
 import { ArrowDownLeft, ArrowUpRight, Eye, EyeSlash, MagnifyingGlass, Moon, Sun } from "phosphor-react-native";
-import Animated from "react-native-reanimated";
 import type { WalletType } from "@/types";
 import { expenseCategories } from "@/constants/data";
 import { Activity, ActivityRow, activityRows, Direction, walletSummary } from "@/utils/dashboard";
-import { verticalScale } from "@/utils/styling";
 import { Button, IconButton } from "./ui/controls";
 import { FinancialCard, Money, TransactionRow } from "./ui/finance";
-import { enter, reflow } from "./ui/motion";
-import { EmptyState, ErrorState, Screen, Skeleton } from "./ui/surfaces";
+import { Reveal, EmptyState, ErrorState, Screen, Skeleton } from "./ui/surfaces";
 import { Label, ThemeProvider, useColors, useLayout } from "./ui/theme";
-import { Scheme, space } from "./ui/tokens";
+import { radius, Scheme, space } from "./ui/tokens";
 
 type Feed<T> = { data: T[]; loading: boolean; error: string | null; retry: () => void };
 type Props = {
   name: string;
   wallets: Feed<WalletType>;
   transactions: Feed<Activity>;
+  review: () => void;
   search: () => void;
   create: (type: Direction) => void;
   edit: (row: ActivityRow) => void;
@@ -28,24 +26,38 @@ type Props = {
   onLoad?: (info: { elapsedTimeInMs: number }) => void;
 };
 
-const Summary = memo(function Summary({ data, loading, error, retry }: Feed<WalletType>) {
+const Summary = memo(function Summary({ data, loading, error, retry, review }: Feed<WalletType> & Pick<Props, 'review'>) {
   const { hidden, setHidden } = useVisibility();
   const summary = useMemo(() => walletSummary(data), [data]);
   const c = useColors();
   const Visibility = hidden ? Eye : EyeSlash;
   if (loading) return <><Skeleton label="Loading balance" /><Skeleton label="Loading totals" /></>;
-  if (error || !summary) return <ErrorState message="Wallet totals are unavailable." retry={retry} />;
-  if (!data.length) return <EmptyState title="No wallets yet" hint="Create a wallet in Wallet to start tracking money." />;
+  if (error || !summary?.totals.length) {
+    const explanation = error ? "Wallets could not be loaded." :
+      !data.length ? "Create a wallet to start tracking money." :
+      !summary ? "Wallet amounts could not be verified. Review your wallets before relying on totals." :
+      "No wallet has both a verified balance and a confirmed currency.";
+    return <View style={{ backgroundColor: c.surface, borderRadius: radius.lg, padding: space.xl, gap: space.md }}>
+      <Label variant="label" tone="muted">Total balance</Label>
+      <Label accessibilityRole="header" variant="heading">Balance unavailable</Label>
+      <Label accessibilityLiveRegion="polite" tone="muted">{explanation}</Label>
+      <Button secondary label="Review wallets" onPress={review} />
+      {!!error && <Button label="Try again" onPress={retry} />}
+    </View>;
+  }
   return <>
-    {!!summary.excluded && <Label tone="muted">Wallets with unconfirmed money or currency are excluded.</Label>}
+    {!!summary.excluded && <View style={{ gap: space.sm }}>
+      <Label tone="muted">Partial totals only. Wallets with unconfirmed amounts or currency are excluded.</Label>
+      <Button secondary label="Review wallets" onPress={review} />
+    </View>}
     {summary.totals.map(({ currency, balance, income, expense }, index) => (
-      <Animated.View layout={reflow} key={currency}>
+      <View key={currency}>
         <FinancialCard title={summary.excluded ? "Confirmed balance" : "Total balance"}
           currency={currency} minor={balance} hidden={hidden}
           action={index === 0 && <IconButton label={hidden ? "Show balances" : "Hide balances"}
             onPress={() => setHidden(!hidden)} icon={<Visibility size={21} color={c.accent} />} />}>
           <Label variant="caption" tone="muted">All time · {currency}</Label>
-          {!hidden && <Animated.View entering={enter} style={{ flexDirection: "row", flexWrap: "wrap",
+          {!hidden && <Reveal style={{ flexDirection: "row", flexWrap: "wrap",
             gap: space.lg, marginTop: space.sm, borderTopWidth: 1, borderColor: c.raised, paddingTop: space.lg }}>
             <View style={{ flexGrow: 1, flexShrink: 1, gap: space.xs }}>
               <Label variant="caption" tone="muted">Income</Label>
@@ -55,9 +67,9 @@ const Summary = memo(function Summary({ data, loading, error, retry }: Feed<Wall
               <Label variant="caption" tone="muted">Expenses</Label>
               <Money direction="expense" minor={expense} currency={currency} />
             </View>
-          </Animated.View>}
+          </Reveal>}
         </FinancialCard>
-      </Animated.View>
+      </View>
     ))}
   </>;
 });
@@ -86,7 +98,7 @@ export const Row = memo(function Row({ edit, ...row }: ActivityRow & Pick<Props,
 
 const keyFor = (row: ActivityRow) => row.id;
 
-function Timeline({ name, wallets, transactions, create, search, edit, scheme, toggle, preview, onLoad }:
+function Timeline({ name, wallets, transactions, create, search, review, edit, scheme, toggle, preview, onLoad }:
   Props & { scheme: Scheme; toggle: () => void }) {
   const c = useColors();
   const { stacked } = useLayout();
@@ -95,7 +107,7 @@ function Timeline({ name, wallets, transactions, create, search, edit, scheme, t
   const renderItem = useCallback(({ item }: { item: ActivityRow }) =>
     <Row {...item} edit={edit} />, [edit]);
   const header = useMemo(() => (
-    <Animated.View entering={enter} layout={reflow} style={{ gap: space.lg, paddingTop: space.lg }}>
+    <View style={{ gap: space.lg, paddingTop: space.lg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <View style={{ flex: 1 }}>
           <Label variant="caption" tone="accent">{preview ? "FINOTE  /  SAMPLE" : "FINOTE"}</Label>
@@ -105,23 +117,23 @@ function Timeline({ name, wallets, transactions, create, search, edit, scheme, t
           icon={<ThemeIcon color={c.ink} size={21} />} onPress={toggle} />
         <IconButton label="Search transactions" icon={<MagnifyingGlass color={c.ink} size={22} />} onPress={search} />
       </View>
-      <Summary {...wallets} />
+      <Summary {...wallets} review={review} />
       <View style={{ flexDirection: stacked ? "column" : "row", flexWrap: "wrap", gap: space.md }}>
         <View style={{ flexGrow: 1 }}><Button label="Add income" onPress={() => create("income")} /></View>
         <View style={{ flexGrow: 1 }}><Button secondary label="Add expense" onPress={() => create("expense")} /></View>
       </View>
-      <Animated.View layout={reflow} style={{ marginTop: space.sm }}>
+      <View style={{ marginTop: space.sm }}>
         <Label variant="heading" accessibilityRole="header">Recent activity</Label>
         <Label tone="muted" variant="caption">{preview ? "Synthetic history" : "Latest 30 transactions"} · UTC</Label>
-      </Animated.View>
-    </Animated.View>
-  ), [name, scheme, toggle, c, ThemeIcon, search, wallets, stacked, create, preview]);
+      </View>
+    </View>
+  ), [name, scheme, toggle, c, ThemeIcon, search, review, wallets, stacked, create, preview]);
 
   return <Screen>
     <StatusBar style={scheme === "dark" ? "light" : "dark"} />
     <FlashList data={transactions.loading || transactions.error ? [] : rows}
       keyExtractor={keyFor} renderItem={renderItem} ListHeaderComponent={header} onLoad={onLoad}
-      contentContainerStyle={{ paddingBottom: Math.max(128, verticalScale(125)) }}
+      contentContainerStyle={{ paddingBottom: space.xl }}
       ListEmptyComponent={<View style={{ marginTop: space.lg, gap: space.sm }}>
         {transactions.loading ? <><Skeleton label="Loading activity" /><Skeleton /><Skeleton /></>
           : transactions.error ? <ErrorState message="Could not load activity." retry={transactions.retry} />

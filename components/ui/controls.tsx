@@ -1,9 +1,9 @@
 import React, { ReactNode, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, TextInputProps, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { usePressFeedback } from "./motion";
+import { usePressFeedback, useSelection } from "./motion";
 import { Label, useColors, useLayout, useType } from "./theme";
-import { radius, space } from "./tokens";
+import { motion, radius, space } from "./tokens";
 
 type Action = {
   label: string;
@@ -15,23 +15,30 @@ type Action = {
 
 export function Button({ label, onPress, disabled, loading, secondary, icon }: Action & { icon?: ReactNode }) {
   const c = useColors();
-  const feedback = usePressFeedback();
+  const last = React.useRef<{ label: string; time: number } | null>(null);
   const blocked = !!(disabled || loading);
+  const feedback = usePressFeedback(blocked);
   return (
     <Animated.View style={feedback.style}>
       <Pressable
         accessibilityRole="button" accessibilityLabel={label}
         accessibilityState={{ disabled: blocked, busy: !!loading }}
-        disabled={blocked}
+        disabled={blocked} pressRetentionOffset={motion.retention}
         onPressIn={() => feedback.press(true)}
         onPressOut={() => feedback.press(false)}
-        onPress={() => { feedback.tick(); onPress(); }}
+        onPress={() => {
+          const now = performance.now();
+          if (blocked || (last.current?.label === label && now - last.current.time < motion.repeatGuard)) return;
+          last.current = { label, time: now };
+          feedback.tick();
+          onPress();
+        }}
         style={({ pressed }) => ({
           alignItems: "center", justifyContent: "center", minHeight: 48, minWidth: 48,
           paddingHorizontal: icon ? space.sm : space.lg, paddingVertical: space.md,
           borderRadius: icon ? radius.pill : radius.md,
           backgroundColor: secondary ? c.raised : c.action,
-          opacity: blocked ? 0.55 : pressed ? 0.8 : 1,
+          opacity: blocked ? motion.disabledOpacity : pressed ? motion.pressedOpacity : 1,
         })}
       >
         {loading ? <ActivityIndicator color={secondary ? c.ink : c.onAction} /> :
@@ -73,7 +80,7 @@ export function Segments<T extends string>({ options, value, onChange }: {
 }) {
   const c = useColors();
   const { stacked } = useLayout();
-  const { tick } = usePressFeedback();
+  const tick = useSelection();
   return (
     <View accessibilityRole="radiogroup" style={{ flexDirection: stacked ? "column" : "row",
       flexWrap: "wrap", borderRadius: radius.md, padding: space.xs, backgroundColor: c.surface }}>

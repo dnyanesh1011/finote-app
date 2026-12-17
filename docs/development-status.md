@@ -1,16 +1,138 @@
-# Finote handover · 2026-12-16
+# Finote handover · 2026-12-17
 
-**Android pilot NO-GO.** Phase 2D implemented locally. Wait for explicit Phase 2E approval. All production gates below remain in place.
+**Phase 2E functional implementation and acceptance complete. Android pilot NO-GO.** The local checkpoint follows Phase 2D (7cbf7f4).
+
+## Phase 2E acceptance consolidation
+
+OnePlus 15R, Expo Go over LAN, user-reported **22/22 functional PASS**. Original 15/15 includes first-wallet guidance, both final rows with 1,000 transactions and all More and Settings options. Graphical Statistics passed 6/6, with weekly arithmetic manually checked. Corrected yearly reporting passed 1/1. See the [acceptance record](phase-2e-acceptance.md). Smoothness was subjective. No FPS measurement. Native dark-mode dialog mismatch is deferred as a visual defect.
+
+Monthly already shared one rolling twelve-month UTC window. Yearly previously mixed one year's plots with all-years totals and history. Report year now defaults to the latest confirmed year available for the wallet and currency. It scopes dates, summary, both plots, categories, savings and history together. The new cross-year regression is automated evidence. Standard also passed on device for charts, totals and history. No financial calculation, query or lab changes.
+
+Consolidation verification passed 137/137 in 22 files on the demo Firestore emulator (18080 with identical rules because 8080 was occupied), TypeScript, ESLint with zero warnings, Expo dependency validation, Doctor 18/18 and Git whitespace checks including untracked files. Both Android exports contain Report year and all four chart labels. Development contained all 29 lab/preview markers and production contained zero.
+
+Phase 2F has not started and requires separate approval. Prioritize both mandatory production blockers next. Reconcile historical currency without treating the USD fallback as confirmation. Resolve the separate decimal projection incompatibility that denies valid financial updates involving 0.29.
+
+## Graphical Statistics | 2026-12-17
+
+components/statistics.tsx retains report selection, filters and one virtualized history. components/statistics-charts.tsx and components/flow-plot.tsx use existing SVG, Reanimated and tap targets for synchronized grouped bars and interval net flow, exact currency readouts, selectable spending donut and savings. utils/chart-series.ts prepares display values from confirmed filtered data. No new dependency, listener, financial write or reporting boundary change.
+
+Weekly shows seven UTC days. Monthly groups the rolling twelve months by month. Yearly shows monthly buckets within the selected report year.
+
+- Passed 136/136 in 22 files (129 baseline plus seven), typecheck, strict lint, Expo dependency check, Doctor 18/18 and both Android exports. All four chart labels were present in both bundles. Lab/preview markers were 29 in development and zero in production.
+- Port 8080 was occupied. Used ignored verification copies with alternate loopback ports and identical rules. Firebase warned of concurrent demo lab instances. Both relays and all seven scenarios passed including 1,000 transactions, reset, profile, password, ownership and sign-out. Automated rendering checks bound chart elements by bucket count.
+- Before this redesign the user confirmed LOCAL LAB, Standard authentication, a 20,000 income, Home 23,000 income / 300 expenses / 22,700 balance, Statistics 22,700 net and 98.7% savings, opening Large and scrolling to history. The subsequent six passes are recorded above. Run pnpm.cmd lab and follow [Statistics retest](phase-2e-acceptance.md). Historical currency and financial projection defects remain separate release blockers. NO-GO.
+
+## Unified local environment | 2026-12-17
+
+Run **pnpm.cmd lab** in X:\finote-app. Follow the [single Metro session guide](phase-2e-acceptance.md). This supersedes all previous manual preview instructions. The final acceptance record supersedes earlier interim results and continuation instructions below.
+
+### Runtime and safety
+
+- scripts/start-lab.mjs clears inherited Expo public variables and Firebase configuration, disables dotenv and telemetry, allocates 4096 MB Node heap and starts Auth and Firestore with the repository's firebase.json and existing rules. The project ID is demo-finote-lab. The regression suite still uses demo-finote. Both require the local Firestore port. Run sequentially.
+- scripts/serve-lab.mjs binds private IPv4 relays on the selected adapter. scripts/lab-network.mjs checks same-subnet peers. Ports 9199 and 8180 forward to loopback 9099 and 8080. Port 9188 accepts session-tagged POSTs for a fixed scenario list. The tag is distributed with Metro and is not a security boundary. Use a trusted LAN only. Emulator services are for disposable synthetic data. No public tunnels, router forwarding or persistent system changes.
+- scripts/lab-data.mjs verifies exact loopback emulator endpoints and project ID. It creates synthetic Auth users and imports only generated fixture documents with create-only preconditions using emulator fixture privileges. No arbitrary paths, caller financial payloads or admin credentials in the app. Reset uses a fresh UID, leaving old ephemeral data isolated until shutdown. Standard is initialized on startup. Others load on demand.
+- config/runtime.js selects dev/local-firebase.ts only in the explicit development session. The named demo app connects Auth and Firestore synchronously before consumers run. Authentication uses memory only. Invalid host or session aborts. No connection failure handler selects config/firebase-client.ts. The ordinary release client is unchanged. Lab uploads and live exchange requests are disabled. dev/lab-tools.tsx adds a persistent indicator, settings namespace, sign-in and reset controls, More entry and temporary Home state simulations. Real routes, financial services and rule checks remain active.
+- The launcher starts Expo Go over LAN with the selected hostname, cleared cache and two workers. Ctrl+C shuts down the server, relays and emulators. No phone performance results yet.
+
+### Financial investigation
+
+The latest physical report concerned 20000 income on Phone pay. It is distinct from the earlier 0.29 case. New local cases exercised the checked-in rules and actual financial service.
+
+| Synthetic case | Observed result |
+| --- | --- |
+| Newly created confirmed INR wallet | 20000 accepted. Rename, protection against nonempty deletion, reversal and empty deletion passed. |
+| Owned Phone pay, unversioned, no currency, whole amounts, starting balance 475 | 20000 accepted. Final 20475 uses the existing USD compatibility fallback. This must never be interpreted as owner confirmation. |
+| Fractional legacy totals | Rejected by whole-major-unit validation before commit. |
+| Unsupported JPY | Rejected by currency validation. |
+| Foreign historical wallet | Permission denied. No new transaction. |
+| Confirmed v2 with pre-existing expense 0.29 | Integer income denied by incompatible wallet projection. A separate case from unversioned historical money. |
+
+Historical alone did not reproduce the phone denial. A sanitized equivalent schema, authentication/ownership state, relevant aggregate representations and matching deployed rule revision would be needed to attribute it. Do not access real data to reproduce. A confirmed zero INR wallet plus excluded history is a legitimate partial total. Home now says so and links to Wallet. A confirmed zero is not evidence that unconfirmed money is zero. The legacy fallback and decimal compatibility defects remain release blockers.
+
+### Unified verification
+
+129/129 tests across 21 files. Local Auth and Firestore integration check passed all seven counts, password reauthentication/change, profile edit, replacement reset, invalid control session rejection, cross-owner denial and signed-out denial. The real launcher reached Expo Go QR mode on the laptop. Local Wi-Fi address probes returned Metro running, both emulator relays reachable and unauthenticated control denied. Ctrl+C stopped all services. A physical OnePlus lab session remains unverified.
+
+Android development JS 13,828,030 bytes and production Hermes 13,112,306 bytes exported with lab variables supplied. All 29 checked preview and lab markers were present in development and absent from production. Normal application labels remained. Doctor 18/18 and SDK dependencies compatible. TypeScript and ESLint with --max-warnings 0 passed. Tracked, staged and 26 new-file whitespace checks passed. No changes staged. See below for prior evidence.
+
+
+## Earlier Phase 2E acceptance follow-up | 2026-12-17
+
+Developer confirmed startup, four tabs, navigation preview and authenticated More/Profile access over LAN. No recurrence of the hook crash. See [device evidence and retest](phase-2e-acceptance.md) and [approved future roadmap](phase-2f-roadmap.md). Wait for acceptance and checkpoint approval. No Phase 2F implementation started.
+
+Home previously mapped an empty confirmed group list to no cards. Errors and empty wallets also replaced the balance. components/dashboard.tsx now preserves an unavailable card with an explanation and Review wallets. app/(tabs)/index.tsx routes to Wallet. dev dashboard, ledger and tabs support legacy and empty checks. No balance inference or conversion. components/custom-tabs.tsx now participates in navigator layout. Home and components/ledger.tsx no longer guess bar height from a fixed 128 dp minimum. Tests cover in-flow positioning, a 44 dp bottom inset, unavailable states and wallet routing. Final-row visibility subsequently passed. No separate text scaling result was reported.
+
+### Confirmed emulator denial | release blocker
+
+services/transaction-service.ts checks current authentication. services/financial-operations.ts validates owner, schema, currency and safe integers, writes major-unit compatibility projections and maps Firestore permission-denied to a generic financial change error. The checked-in firestore.rules walletFinancialUpdateMatches and validTransaction compare integer minor units with a floating-point major amount multiplied by 100. For 0.29 that product is 28.999999999999996. Synthetic same-owner INR v2 tests exercised the service with the local rules.
+
+| Opening balance and income | Income added | Expected new balance | Observed |
+| --- | --- | --- | --- |
+| 0.21 | 0.29 | 0.50 | Denied, transaction projection fails |
+| 0.25 | 0.04 | 0.29 | Denied, wallet projections fail |
+| 0.00 | 0.04 | 0.04 | Accepted |
+| 0.00 | 1.25 | 1.25 | Accepted |
+
+The two denials left balance, income and transaction count unchanged with no new transaction. Tests in tests/financial-operations.test.ts characterize this defect. A green suite does not resolve it. No authorization changes made. Require a separate financial contract review with exact canonical projections and adversarial mismatch tests. Do not round submitted amounts to evade checks.
+
+The developer's device error cannot be attributed to a specific cause without isolated reproduction and a matching rules revision. Unauthenticated service calls return a sign-in message. Foreign-owner denials are intentional. Existing tests also allow some synthetic whole-value legacy wallets through the USD compatibility path. Missing currency alone does not prove a rules denial. Unverified legacy data must remain quarantined from release until confirmed. Do not use fallback USD or assume INR for migration.
+
+### Stabilization verification
+
+118/118 demo-finote tests across 20 files including four projection cases. TypeScript and strict ESLint passed. SDK dependencies compatible and Doctor 18/18. Android development JS (13,817,596 bytes) and production Hermes (13,110,958 bytes) exported with the tabs flag. Both contain the new balance labels. Development included all 16 preview markers, production contained zero. Git whitespace checks passed for tracked, staged and 12 new files. This was an interim verification.
+
+## Original Phase 2E handover
+
+Historical baseline only. Use the [unified lab](phase-2e-acceptance.md) for all current phone checks. Never open .env.local.
+
+### Evidence and implementation
+
+- The 11-file pause point had 17 focused passes. Both tab files matched 7cbf7f4 before resuming. Installed BottomTabView.tsx calls tabBar directly inside SafeAreaInsetsContext.Consumer. A hook-using component passed as this callback violated React's rendering contract. app/(tabs)/_layout.tsx now returns a JSX element. components/custom-tabs.tsx accepts BottomTabBarProps, preserves events, safe area and selection, and gives labels room to grow. No other matching app navigation callbacks found. Real CustomTabs under a mocked consumer passed, followed by 19/19 focused passes. No Metro configuration change.
+- Reanimated ReducedMotionConfig logs its initial mode unconditionally in development. preference-root initialized the system value to true pending the asynchronous read, thus reporting Always at startup. Removed global overrides. The live listener wins over delayed reads. components/ui/motion.ts uses the live system value or native startup fallback and app reduction. System restrictions also suppress haptics. App-only reduction keeps the separate haptic choice. Unknown state starts conservatively. Native system restrictions remain on builders.
+- components/ui/tokens, controls, finance and surfaces, legacy button, welcome and root stack share motion policy. Immediate press color, 0.97 spring scale, 170 ms tab fades, 210 ms entry, 200 ms showcase reflow and 280 ms stack duration are targets. Android controls native transition duration. Sheets use native fade or none, including backdrop. No new drag recognizer competes with scroll, keyboard or Back. Theme colors update immediately. Android tabs keep solid surfaces. No per-frame React state.
+- dashboard, wallets and statistics remove nested animated header layouts. One amount format per visible transaction replaces two, sharing visual and accessible text. Selection state is local to Buckets. Before, the entire report rerendered and each bucket formatted both values on selection. The mounted 100-record test observed zero Number.toLocaleString calls on a changed bucket. Wallet images reset on recycled identities. Existing FlashList, stable listeners, UID boundaries and query limits retained. No native memory leak or frame-rate claim.
+- ledger restores picker accessibility focus on the next frame with cancellation. discovery, tools, account, back-button and modal forms improve keyboard interaction, result feedback, sign-out and save guards. Removed delayed Back. An overbroad rapid press guard failed the Home reversal test. The corrected shared button guard allows changed labels immediately. hooks/use-submission protects wallet and transaction screens through a successful dismissal and gates late results by mount, owner and navigation focus. In-flight writes are not cancelled.
+- index.js and dev preview roots add real bottom tabs, isolated preference keys, paged search, synthetic account switching, recovery and selectable row counts. services/device-csv.ts shares the local-only writer with services/local-export.ts without importing Firebase client setup. The five entry/import checks permit the existing reporting helper's SDK Timestamp value check only. No Auth or Firestore request paths in those preview graphs. These static checks do not measure phone traffic.
+- tests cover the tab callback, mounted motion policy and listener, picker Back and focus, repeat guards, submission lifecycle, bucket rendering and preview isolation. Initial full run 111/111. Final demo-finote run 114/114 across 20 files including the original 102. TypeScript passed, ESLint zero warnings and errors. Expo SDK 54.0.38 compatible. Doctor 1.21.9 passed 18/18. Nonblocking notices include Vite config loading, deprecated test renderer, browser mapping freshness and terminal color settings.
+- Android development JS 13,816,110 bytes, production Hermes 13,110,082 bytes. Both exported locally with tabs flag set, dotenv disabled, two workers and 4096 MB Node heap. Development contained all 16 preview markers and selected tabs. Production retained calculator and export labels and excluded all 16 markers. These different formats are not performance comparisons.
+
+### Reference commands for future verification
+
+Phase 2E is closed. Wait for separate authorization before starting the next milestone.
+
+~~~powershell
+Set-Location X:\finote-app
+git status --short
+git diff --stat
+git diff --cached --stat
+$env:EXPO_NO_DOTENV='1'
+$env:CI='1'
+$env:EXPO_NO_TELEMETRY='1'
+$env:NODE_OPTIONS='--max-old-space-size=4096'
+$env:XDG_CONFIG_HOME=Join-Path $env:TEMP 'finote-demo-config'
+pnpm.cmd exec vitest run tests/tabs.test.mjs tests/dashboard-motion.test.mjs tests/motion-root.test.mjs tests/submission.test.mjs tests/preview-isolation.test.mjs tests/chart-selection.test.mjs tests/account-ui.test.mjs
+pnpm.cmd test:emulator
+pnpm.cmd typecheck
+pnpm.cmd exec eslint . --max-warnings 0
+pnpm.cmd exec expo install --check
+npx.cmd --yes expo-doctor --verbose
+$env:EXPO_PUBLIC_UI_PREVIEW='tabs'
+pnpm.cmd exec expo export --platform android --dev --no-bytecode --output-dir .expo/recheck-dev --max-workers 2
+pnpm.cmd exec expo export --platform android --output-dir .expo/recheck-prod --max-workers 2
+git diff --check
+git diff --cached --check
+git ls-files --others --exclude-standard
+~~~
 
 ## Phase 2D evidence
 
 The final demo-finote emulator run passed 102/102 tests across 15 files, including 85 prior tests and 17 new cases. Coverage includes hydration, account isolation, masking, search and rate lifecycles, mocked local storage exports, CSV safety and financial utility arithmetic.
 
-The verified Phase 2C checkpoint is 7f78d19. Phase 2D remains uncommitted. [Profile, preferences, utilities and device verification](profile-settings-utilities.md) documents the architecture, CSV boundaries, calculator assumptions and test commands. The new account preview is isolated from Firebase and uses separate local preference keys. English remains the only supported language. No notification, account deletion, biometric, sync or private delivery infrastructure was added.
+The verified Phase 2C checkpoint is 7f78d19. Phase 2D was committed locally as 7cbf7f4. [Profile, preferences, utilities and device verification](profile-settings-utilities.md) documents the architecture, CSV boundaries, calculator assumptions and test commands. The new account preview is isolated from Firebase and uses separate local preference keys. English remains the only supported language. No notification, account deletion, biometric, sync or private delivery infrastructure was added.
 
 TypeScript and strict ESLint passed. Expo SDK 54.0.38 remains compatible and Doctor passed 18/18. Local Android development JS and production Hermes exports passed. The production bundle excluded preview launchers and sample markers. Existing Expo file-system 19.0.24 is now a direct dependency. Physical verification is pending. WSL ADB listed no device. No native performance claims.
 
-### Proposed Phase 2E · pending approval
+### Original Phase 2E · approved with Expo Go only
 
 1. Capture physical Android baselines with all synthetic preview roots, including TalkBack, large text, cold start, low-motion and haptic behavior.
 2. Refine press timing, focus restoration, keyboard dismissal, modal transitions and interrupted interactions based on those findings. Keep recycled rows free of entrance animations.

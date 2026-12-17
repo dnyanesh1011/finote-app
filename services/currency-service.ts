@@ -35,6 +35,8 @@ export const transformCurrencyData = (
 export const rateSources = Object.keys(currencyMap);
 
 export async function fetchQuote(base: string, signal?: AbortSignal) {
+  if (typeof __DEV__ !== "undefined" && __DEV__ && process.env.EXPO_PUBLIC_FINOTE_LAN)
+    throw new Error("External rates are disabled in local testing.");
   const { API_URL, API_KEY, currencies } = CURRENCY_CONFIG;
   if (!rateSources.includes(base) || !API_KEY || !API_URL?.startsWith("https://") || !currencies)
     throw new Error("Rates are unavailable.");

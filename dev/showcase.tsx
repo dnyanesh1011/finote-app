@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { ScrollView, StatusBar, View } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { PreviewRoot } from "./preview-root";
 import { ArrowDownLeft, ArrowUpRight, Moon, Sun } from "phosphor-react-native";
 import Animated from "react-native-reanimated";
 import { Button, Field, IconButton, Segments } from "@/components/ui/controls";
 import { FinancialCard, Money, TransactionRow } from "@/components/ui/finance";
-import { enter, exit, reflow } from "@/components/ui/motion";
+import { enter, exit, reflow, useMotionPolicy } from "@/components/ui/motion";
 import { BottomSheet, EmptyState, ErrorState, Header, ModalContainer, Screen, Skeleton } from "@/components/ui/surfaces";
 import { Label, ThemeProvider, useColors } from "@/components/ui/theme";
 import { Scheme, space } from "@/components/ui/tokens";
@@ -15,16 +15,17 @@ const states = ["Activity", "Loading", "Empty", "Error"] as const;
 export default function Showcase() {
   const [scheme, setScheme] = useState<Scheme>("dark");
   return (
-    <SafeAreaProvider>
+    <PreviewRoot>{() => (
       <ThemeProvider scheme={scheme}>
         <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"} />
         <Gallery dark={scheme === "dark"} toggle={() => setScheme(scheme === "dark" ? "light" : "dark")} />
       </ThemeProvider>
-    </SafeAreaProvider>
+    )}</PreviewRoot>
   );
 }
 
 function Gallery({ dark, toggle }: { dark: boolean; toggle: () => void }) {
+  const { reduced } = useMotionPolicy();
   const c = useColors();
   const [state, setState] = useState<typeof states[number]>("Activity");
   const [panel, setPanel] = useState<"income" | "expense" | "note" | null>(null);
@@ -46,7 +47,7 @@ function Gallery({ dark, toggle }: { dark: boolean; toggle: () => void }) {
           </View>
         </FinancialCard>
         <Segments options={states} value={state} onChange={setState} />
-        <Animated.View key={state} entering={enter} exiting={exit} style={{ gap: space.sm }}>
+        <Animated.View key={state} entering={reduced ? undefined : enter} exiting={reduced ? undefined : exit} style={{ gap: space.sm }}>
           {state === "Activity" && <>
             <TransactionRow title="Morning coffee" detail="Dining · Today" minor={115400} currency="INR"
               direction="expense" icon={<ArrowUpRight color={c.expense} />} onPress={() => setPanel("expense")} />
@@ -57,7 +58,7 @@ function Gallery({ dark, toggle }: { dark: boolean; toggle: () => void }) {
           {state === "Loading" && <><Skeleton /><Skeleton /></>}
           {state === "Error" && <ErrorState message="Activity could not be loaded." retry={() => setState("Activity")} />}
         </Animated.View>
-        <Animated.View layout={reflow} style={{ gap: space.md }}>
+        <Animated.View layout={reduced ? undefined : reflow} style={{ gap: space.md }}>
           <Field label="Sample note" placeholder="Add a short note" value={note} onChangeText={setNote}
             error={note.length > 60 ? "Use up to 60 characters." : undefined} />
           <Button label="Preview note" disabled={!note.trim() || note.length > 60}
