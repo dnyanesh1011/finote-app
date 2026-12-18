@@ -1,5 +1,9 @@
 # Finote handover | 2026-12-18
 
+## Phase 3A audit accepted locally | Production NO-GO
+
+Audit only against main 3097e7d. [Assurance and evidence](phase-3a-independent-assurance.md), [threat model](production-threat-model.md) and [release matrix and proposed ADRs](production-readiness-matrix.md). Fresh isolated suite 317/317 in 38 files. Separate synthetic checks confirmed wallet ordering and metadata gaps. Existing local Hermes artifacts passed the scoped marker recheck. All 14 gates remain open. Qualified independent human review is required. All 13 findings remain unresolved. The [provisional ADR](phase-3a-architecture-adr.md) retains atomic Firestore operations and mandates trusted invitation membership and suspension. See the [Phase 3B sequence](production-roadmap.md) and [3B.1 handoff](phase-3b1-admission-handoff.md). Stop until explicit Phase 3B.1 authorization. The test results above came from the audit. Closure checks cover documentation and Git only. Earlier approval statements below are historical.
+
 ## Phase 2 closed locally | Production NO-GO
 
 See the [integrated verification report and OnePlus protocol](phase-2f5-integrated-verification.md). Started on clean main at 16e47daa6c7ce1ec0f4057e60081ad88b925ad59. Fixed stale replay confirmation, disconnected wallet metadata queueing, misleading cached states, picker date display, pending note editing, wallet error disclosure and shielded announcements. Preserve the approved Glide and Performance v2 motion architecture. PIN remains deferred.

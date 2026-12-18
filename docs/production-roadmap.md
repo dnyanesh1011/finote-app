@@ -1,5 +1,24 @@
 # Finote production roadmap
 
+## Phase 3A accepted locally | Production NO-GO
+
+The [architecture decision](phase-3a-architecture-adr.md) approves selective trusted operations provisionally. All [14 gates](production-readiness-matrix.md) and [13 findings](phase-3a-independent-assurance.md) remain open. Historical milestones below retain their original evidence. No implementation is authorized.
+
+### Approved provisional Phase 3B sequence
+
+| Milestone | Required outcome | Dependency and evidence before progression |
+| --- | --- | --- |
+| 3B.1 Trusted pilot admission and suspension | Decide trusted membership authority and enforce owner plus active membership for all data paths | A01. Follow the [handoff](phase-3b1-admission-handoff.md). Prove direct SDK denial, revocation and compatibility |
+| 3B.2 Financial schema hardening | Strict created timestamp, metadata types and bounds, immutable identity and financial fields. Coordinate profile contract with 3C | A03-A04. Inventory existing shapes before requiring fields. Test legacy compatibility and ordered query completeness under 3B.1 |
+| 3B.3 Durable financial operation recovery | Bind opaque operation identity to owner and intent, preserve retries across process death and reconcile uncertain acknowledgements | A05. Use 3B.2 schema and agree custody with 3C. Test account replacement, repeat submission and legitimate second purchase |
+| 3B.4 Consistent financial exports | Verify a consistent snapshot or abort on drift. Check ownership throughout pagination and save | A06. Exercise real page boundaries with concurrent moves, inserts and deletes. A13 file custody remains in 3C |
+| 3B.5 Backup and restoration rehearsal | Approve recovery point and time objectives and rehearse isolated synthetic recovery, including reconciliation | Restore identity mapping, ledger, membership, operation IDs and tombstones. Demonstrate recovery independently of CSV. Production backup configuration requires separate approval |
+| 3B.6 Trusted historical reconciliation | Authenticate complete inventory, document independent currency and opening evidence, review deterministic plan digests | Require 3B.5 recovery evidence. Prove barriers, version guards, restartable batches and recovery on synthetic records. No production migration |
+| 3B.7 Trusted wallet lifecycle | Serialize administrative actions with complete transaction inventory and safe archival | Use 3B.6 barriers and verified provenance. Race against creates, moves and reversal. Require zero orphans. Client deletion stays disabled |
+| 3B.8 Integrated verification | Exercise adversarial emulator contracts, full regressions, relevant physical acceptance and recovery drills | Document coverage and exceptions, reconcile all affected wallets, retest findings and obtain explicit closure. Signed qualification remains 3E |
+
+No reordering is required. Define the shared write barrier, recovery objectives, compatibility and rollback contracts during design, before committing to data shapes. Test each milestone as it lands. Require the rehearsal before any historical or lifecycle exercise involving writes outside fixtures. Live work, infrastructure, expenditure and deployments require separate approvals. Independent human review must challenge the design and retest remediation before pilot approval.
+
 ## Phase 2 closed locally | Production NO-GO
 
 Local automated gates passed. See the [integrated verification report and OnePlus protocol](phase-2f5-integrated-verification.md) for the seven corrected issues, remaining limitations and physical requirements. Earlier milestones below are historical. Current containment keeps client wallet deletion disabled and quarantines unverified history. Physical acceptance passed 58/58 and checkpoint closure was approved. See [Phase 2 completion and gated handoff](phase-2-completion.md) before seeking Phase 3 authorization.
