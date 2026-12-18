@@ -72,6 +72,9 @@ function Content({ review, wallets, history, selected, select, form, edit, schem
     <Title title={selected?.name ?? "Wallets"} action={ready && !selected && <Button label="New wallet" onPress={()=>form(scheme)} />} />
     {selected && <Button secondary label="All wallets" onPress={() => select("")} />}
     <Pending label="wallets" feed={wallets} />
+    {ready && (wallets.cached || (selected && history.cached)) &&
+      <Label accessibilityLiveRegion="polite" tone="muted">Saved or pending data. Balances and history may be out of date until synced.</Label>}
+    {selected && history.disconnected && <Button secondary label="Reconnect history" onPress={history.retry} />}
     {ready && <>
       {!summary && <ErrorState message="Totals are unavailable." retry={wallets.retry} />}
       {!!summary?.excluded && !selected && <Label tone="muted">Unconfirmed wallets are excluded from totals.</Label>}
@@ -101,9 +104,9 @@ function Content({ review, wallets, history, selected, select, form, edit, schem
     </>}
   </View>;
   return <Screen>{selected ?
-    <Ledger items={items} edit={edit} header={header} empty={!history.loading && !history.error} /> :
+    <Ledger items={items} edit={edit} header={header} empty={ready && !history.loading && !history.error && !history.cached} /> :
     <FlashList showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} data={wallets.data} keyExtractor={walletKey} renderItem={render} extraData={hidden}
       contentContainerStyle={{...inset,...clearance}} ListHeaderComponent={header}
-      ListEmptyComponent={ready ? <EmptyState title="Your first wallet" hint="Choose a currency to start tracking money." /> : null} />}
+      ListEmptyComponent={ready && !wallets.cached ? <EmptyState title="Your first wallet" hint="Choose a currency to start tracking money." /> : null} />}
   </Screen>;
 }

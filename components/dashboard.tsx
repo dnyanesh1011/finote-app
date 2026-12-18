@@ -13,7 +13,7 @@ import { FinancialCard, Money, TransactionRow } from "./ui/finance";
 import { Reveal, EmptyState, ErrorState, Screen, Skeleton } from "./ui/surfaces";
 import { Label, useColors, useLayout } from "./ui/theme";
 
-type Feed<T> = { data: T[]; loading: boolean; error: string | null; retry: () => void };
+import type { Feed } from "@/utils/analytics";
 type Props = {
   name: string;
   wallets: Feed<WalletType>;
@@ -25,7 +25,7 @@ type Props = {
   onLoad?: (info: { elapsedTimeInMs: number }) => void;
 };
 
-const Summary = memo(function Summary({ data, loading, error, retry, review }: Feed<WalletType> & Pick<Props, 'review'>) {
+const Summary = memo(function Summary({ data, loading, error, retry, review, cached }: Feed<WalletType> & Pick<Props, 'review'>) {
   const { hidden, setHidden } = useVisibility();
   const { stacked } = useLayout();
   const summary = useMemo(() => walletSummary(data), [data]);
@@ -34,6 +34,7 @@ const Summary = memo(function Summary({ data, loading, error, retry, review }: F
   if (loading) return <><Skeleton label="Loading balance" /><Skeleton label="Loading totals" /></>;
   if (error || !summary?.totals.length) {
     const explanation = error ? "Wallets could not be loaded." :
+      !data.length && cached ? "Reconnect to confirm your wallets." :
       !data.length ? "Create a wallet to start tracking money." :
       !summary ? "Wallet amounts could not be verified. Review your wallets before relying on totals." :
       "No wallet has both a verified balance and a confirmed currency.";
@@ -114,17 +115,21 @@ function Timeline({ name, wallets, transactions, create, review, edit, preview, 
           <Label variant="screenTitle" accessibilityRole="header">{name ? "Hi, " + name : "Welcome"}</Label>
         </View>
       </View>
+      {(wallets.cached || transactions.cached) && <Label tone="muted" accessibilityLiveRegion="polite">
+        Saved or pending data. Balances and activity may be out of date until synced.
+      </Label>}
       <Summary {...wallets} review={review} />
       <View style={{ flexDirection: stacked ? "column" : "row", flexWrap: "wrap", gap: space.md }}>
         <View style={{ flexGrow: 1, flexBasis: stacked ? "auto" : 140 }}><Button secondary label="Add income" onPress={() => create("income")} /></View>
         <View style={{ flexGrow: 1, flexBasis: stacked ? "auto" : 140 }}><Button label="Add expense" onPress={() => create("expense")} /></View>
       </View>
+      {transactions.disconnected && <ErrorState message="Could not load activity. Showing saved entries." retry={transactions.retry} />}
       <View style={{ marginTop: space.sm }}>
         <Label variant="section" accessibilityRole="header">Recent activity</Label>
         <Label tone="muted" variant="metadata">{preview ? "Synthetic history" : "Latest 30 transactions"} · UTC</Label>
       </View>
     </View>
-  ), [name, c, review, wallets, stacked, create, preview]);
+  ), [name, c, review, wallets, stacked, create, preview, transactions.cached, transactions.disconnected, transactions.retry]);
 
   return <Screen>
     <FlashList showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} data={transactions.loading || transactions.error ? [] : rows}
@@ -133,7 +138,7 @@ function Timeline({ name, wallets, transactions, create, review, edit, preview, 
       ListEmptyComponent={<View style={{ marginTop: space.lg, gap: space.sm }}>
         {transactions.loading ? <><Skeleton label="Loading activity" /><Skeleton /><Skeleton /></>
           : transactions.error ? <ErrorState message="Could not load activity." retry={transactions.retry} />
-          : <EmptyState title="No transactions yet" hint="Add an income or expense to see it here." />}
+          : transactions.cached ? null : <EmptyState title="No transactions yet" hint="Add an income or expense to see it here." />}
       </View>} />
   </Screen>;
 }

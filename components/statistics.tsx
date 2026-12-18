@@ -65,7 +65,8 @@ export function Statistics({ wallets, transactions, now, period, change, edit }:
       {currency && <Picker label="Wallet" value={walletId} options={options} onChange={id => { setYear(""); select(id); }} />}
       {years.length > 1 && <Picker label="Report year" value={activeYear} onChange={setYear}
         options={years.map(id => ({ id, name: id }))} />}
-      {!items.length ? <EmptyState title="No confirmed activity" hint="Try another period or wallet." /> :
+      {!items.length ? (transactions.cached || wallets.cached ? null :
+        <EmptyState title="No confirmed activity" hint="Try another period or wallet." />) :
         !result ? <ErrorState message="These totals cannot be calculated safely." retry={transactions.retry} /> :
         <>
           <AnalyticsPanels key={JSON.stringify([period, currency, walletId, activeYear])}

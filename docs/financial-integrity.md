@@ -1,5 +1,9 @@
 # Finote financial-integrity design
 
+## Phase 2 closed locally | Production NO-GO
+
+Phase 2F.5 passed 317/317 automated tests and 58/58 user-reported Expo Go checks on OnePlus 15R, 29/29 per runtime. See [Phase 2 completion and gated handoff](phase-2-completion.md). Phase 3 requires explicit authorization. Earlier status and approval statements below are historical. Replay preflight requires server reads. Wallet rename requires server preflight and an online transaction with session validation.
+
 H2 and H4 are approved local containments. Disable client hard deletion until trusted complete inventory and serialization are available. Preserve unverified history for review, exclude it from confirmed totals and block unsafe writes until trusted reconciliation. Never infer currency.
 
 See [local acceptance and containment decisions](phase-2f0-remediation.md). Production remains NO-GO.

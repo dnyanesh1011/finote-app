@@ -1,3 +1,4 @@
+import {Covered} from "../context/device-lock";
 import {dockFrame,tabTransition,TabTravel,insetDistance,entryOffset} from "../utils/tab-motion";
 import { tabPadding } from "../components/ui/tab-clearance";
 import React, { act, createContext, createElement as h } from "react";
@@ -16,7 +17,7 @@ vi.mock("expo-router", () => {
     nav.layout=layout;
     nav.scene=screenLayout;
     nav.options=screenOptions;
-    return h(Context.Consumer, {}, insets => tabBar({ insets, navigation: nav, state: { routes, index: 0 },
+    return h(Context.Consumer, {}, insets => tabBar({ insets, navigation: nav, state: { routes, index: nav.index ?? 0 },
       descriptors: Object.fromEntries(routes.map(r => [r.key, { options: { title: r.name } }])) }));
   }
   Tabs.Screen = function Screen() { return null; };
@@ -33,7 +34,7 @@ vi.mock("phosphor-react-native", () => {
   return {House:Icon,Wallet:Icon};
 });
 vi.mock("@/utils/styling", () => ({ scale: n => n, verticalScale: n => n }));
-vi.mock("@/components/ui/theme", () => ({ useType:()=>({}), useColors: () => ({canvas:"#07070B"}) }));
+vi.mock("@/components/ui/theme", () => ({ useType:()=>({}), useColors: () => ({canvas:nav.canvas ?? "#07070B"}) }));
 vi.mock("@/components/ui/motion", () => ({ usePressFeedback:()=>({press:vi.fn()}),useMotionPolicy: () => ({}), useSelection: () => vi.fn(), tabEnter: {} }));
 
 it("renders the actual hook-using tab bar from a context consumer and honors navigation events", async () => {
@@ -209,4 +210,26 @@ it("runs the inset only for new navigator selections without remounting content"
     }
     expect(nav.inset).toBe(4);
   } finally {await act(async()=>{plane?.unmount();tree?.unmount();});vi.unstubAllGlobals();}
+});
+
+it("keeps Glide selection and one dock across theme and privacy interruptions",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  let tree;
+  const render=covered=>h(Covered.Provider,{value:covered},h(Context.Provider,{value:{bottom:8}},h(Layout)));
+  try{
+    await act(async()=>{tree=create(render(false));});
+    await act(async()=>tree.root.findAllByType("View")[0].props.onLayout({nativeEvent:{layout:{width:400}}}));
+    const capsule=tree.root.findByProps({testID:"dock-capsule"});
+    for(let i=0;i<60;i++){
+      nav.index=[1,0,3,1,2,0][i%6];
+      nav.canvas=i%2 ? "#07070B" : "#F6F6FA";
+      const covered=i%5===0;
+      await act(async()=>tree.update(render(covered)));
+      expect(nav.options.animation).toBe(covered?"none":"shift");
+      expect(nav.options.sceneStyle.backgroundColor).toBe(nav.canvas);
+      expect(tree.root.findByProps({testID:"dock-capsule"})).toBe(capsule);
+      const tabs=tree.root.findAllByType("Press");
+      expect(tabs.filter(t=>t.props.accessibilityState.selected)).toEqual([tabs[nav.index]]);
+    }
+  }finally{delete nav.index;delete nav.canvas;await act(async()=>tree?.unmount());vi.unstubAllGlobals();}
 });

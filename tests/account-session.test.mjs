@@ -174,3 +174,19 @@ it("invalidates pending unlock verification after replacement",async()=>{
   ack.resolve();
   expect(await verification).toBe(false);
 });
+
+it("releases the request lock after Auth interruption and ignores late recovery after login",async()=>{
+  await sign(null);
+  const email=account("one").email;
+  env.login.mockRejectedValueOnce({code:"auth/network-request-failed",message:"internal transport detail"});
+  const result=await api.login(email,"fixture");
+  expect(result).toMatchObject({success:false,msg:expect.stringMatching(/connection/i)});
+  expect(result.msg).not.toContain("internal");
+  const deferred=Promise.withResolvers();
+  env.reset.mockReturnValueOnce(deferred.promise);
+  const pending=api.forgotPassword(email);
+  await sign(account("two"));
+  deferred.resolve();
+  expect((await pending).success).toBe(false);
+  expect(api.user.uid).toBe("two");
+});

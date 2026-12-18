@@ -1,5 +1,11 @@
 # Finote handover | 2026-12-18
 
+## Phase 2 closed locally | Production NO-GO
+
+See the [integrated verification report and OnePlus protocol](phase-2f5-integrated-verification.md). Started on clean main at 16e47daa6c7ce1ec0f4057e60081ad88b925ad59. Fixed stale replay confirmation, disconnected wallet metadata queueing, misleading cached states, picker date display, pending note editing, wallet error disclosure and shielded announcements. Preserve the approved Glide and Performance v2 motion architecture. PIN remains deferred.
+
+Final local results are 317/317 tests in 38 files, seven lab scenarios, clean TypeScript and strict ESLint, compatible Expo dependencies and Doctor 18/18. Hermes development 72/72 diagnostic markers, production 0/72, minified synthetic bundle 20/20. OnePlus 15R functional acceptance passed 58/58 across standard and minified Expo Go, 29/29 each. Local checkpoint authorized. See [Phase 2 completion and gated handoff](phase-2-completion.md). Phase 3 awaits separate approval. Production NO-GO.
+
 ## Phase 2F.4 closed locally | Production NO-GO
 
 Read the [final acceptance and release gates](phase-2f4-r5-motion.md). Glide is the default root-tab motion with 245ms opaque directional travel. Keep the persistent capsule, live icons, retained Statistics and Performance v2 modal gestures. Standard Expo Go acceptance passed 7/7, with Excellent smoothness and the previous freezing sensation reported completely eliminated. The cause remains unconfirmed. Minified physical comparison, signed Android verification and native measurements remain open. PIN stays deferred. Wait for explicit Phase 2F.5 authorization.

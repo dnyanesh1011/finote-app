@@ -1,3 +1,4 @@
+import { Covered } from "../context/device-lock";
 import { RestoreGestureTiming } from "../utils/motion-profile";
 import React, { act, createElement as h } from "react";
 import { create } from "react-test-renderer";
@@ -143,4 +144,19 @@ it("retains the capsule and renews expiry when status changes",async()=>{
   await act(async()=>vi.advanceTimersByTime(2900));
   expect(env.duration).toBe(175);
   expect(tree.root.findAllByType("Animated")).toHaveLength(0);
+});
+
+it("defers completion announcements under the privacy shield and drops a previous account's notice",async()=>{
+  const show=covered=>act(async()=>tree.update(h(Covered.Provider,{value:covered},app())));
+  await show(true);
+  await act(async()=>api.notify("Transaction saved"));
+  expect(env.announce).not.toHaveBeenCalled();
+  await act(async()=>vi.advanceTimersByTime(5000));
+  await show(false);
+  expect(env.announce).toHaveBeenCalledExactlyOnceWith("Transaction saved");
+  await show(true);
+  await act(async()=>api.notify("Wallet created"));
+  env.uid="new";
+  await show(false);
+  expect(env.announce).toHaveBeenCalledOnce();
 });

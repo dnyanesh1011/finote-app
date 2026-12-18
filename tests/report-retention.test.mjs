@@ -1,3 +1,4 @@
+import { Lifecycle } from "../context/lifecycle";
 import React,{act,createElement as h} from "react";
 import {create} from "react-test-renderer";
 import {expect,it,vi} from "vitest";
@@ -71,4 +72,39 @@ it("retains one report through repeated tab departures and invalidates on period
     await act(async()=>monthly.send("obsolete"));
     expect(props().transactions.data).toEqual([]);
   } finally {await act(async()=>tree?.unmount());vi.unstubAllGlobals();}
+});
+
+it("bounds subscriptions through 120 warm parent updates, transient failure, retry and owner replacement",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  Object.assign(state,{uid:"warm",feeds:[],mounts:0,renders:0});
+  let tree,starts=0,stops=0,peak=0,commits=0;
+  const observer={subscribe(){starts++;peak=Math.max(peak,starts-stops);},unsubscribe(){stops++;}};
+  const render=()=>h(Lifecycle.Provider,{value:observer},h(React.Profiler,{id:"report",onRender:()=>commits++},h(StatisticsRoute)));
+  const feed=()=>tree.root.findByType("Report").props.transactions;
+  try {
+    await act(async()=>{tree=create(render());});
+    await act(async()=>state.feeds[0].send("first"));
+    const initial=feed().data;
+    const before=commits;
+    for(let n=0;n<120;n++){
+      state.active=["index","statistics","more","statistics","wallet","statistics"][n%6];
+      await act(async()=>tree.update(render()));
+      expect(feed().data).toBe(initial);
+      expect(feed().loading).toBe(false);
+    }
+    console.info("Warm report probe",commits-before,state.mounts,state.renders,starts,stops,peak);
+    expect([state.mounts,state.renders,starts,stops,peak]).toEqual([1,3,1,0,1]);
+    const old=state.feeds[0];
+    await act(async()=>old.fail({code:"unavailable"}));
+    await act(async()=>feed().retry());
+    expect(feed().data).toBe(initial);
+    await act(async()=>{old.send("obsolete");state.feeds[1].send("reconnected");});
+    expect(feed().data[0].id).toBe("reconnected");
+    expect(feed().disconnected).toBeFalsy();
+    state.uid="replacement";
+    await act(async()=>tree.update(render()));
+    expect(feed().data).toEqual([]);
+    expect([starts,stops,peak]).toEqual([3,2,1]);
+  } finally {await act(async()=>tree?.unmount());vi.unstubAllGlobals();}
+  expect(stops).toBe(starts);
 });

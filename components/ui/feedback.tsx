@@ -45,12 +45,14 @@ function Toast({ toast, store }: { toast: Notice; store: Store }) {
   const { top } = useSafeAreaInsets();
   const progress = useSharedValue(reduced ? 1 : 0);
   const steady = React.useContext(RestoreGestureTiming);
+  const covered=React.useContext(Covered);
   const previous = useRef<Notice | null>(null);
   const style = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: (progress.value - 1) * refinement.toastLift }, {scale:0.96+0.04*progress.value}],
   }));
   useLayoutEffect(() => {
+    if (covered) return;
     if (previous.current !== toast) AccessibilityInfo.announceForAccessibility(toast.message);
     const replacement = previous.current !== null && previous.current !== toast;
     previous.current = toast;
@@ -69,7 +71,7 @@ function Toast({ toast, store }: { toast: Notice; store: Store }) {
       });
     }, timing.hold);
     return () => { clearTimeout(timer); cancelAnimation(progress); };
-  }, [toast, store, progress, refined, reduced, steady]);
+  }, [toast, store, progress, refined, reduced, steady, covered]);
   const Icon=toast.kind==="success" ? CheckCircle : Info;
   return <Animated.View pointerEvents="none" entering={reduced || refined ? undefined : FadeIn.duration(timing.toast)}
     exiting={reduced || refined ? undefined : FadeOut.duration(timing.toastExit)}

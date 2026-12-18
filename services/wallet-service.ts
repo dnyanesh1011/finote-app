@@ -3,9 +3,8 @@ import { ResponseType, WalletType } from "@/types";
 import {
   collection,
   doc,
-  getDoc,
+  getDocFromServer,
   runTransaction,
-  updateDoc,
 } from "firebase/firestore";
 import { z } from "zod";
 import { uploadFileToCloudinary } from "./images-service";
@@ -38,7 +37,8 @@ export const createOrUpdateWallet = async (
 ): Promise<ResponseType> => {
   let uploadedImage = false;
   try {
-    const uid = auth.currentUser?.uid;
+    const owner = auth.currentUser;
+    const uid = owner?.uid;
     if (!uid) throw new Error("Sign in before saving a wallet.");
     const parsed = walletInputSchema.safeParse(walletData);
     if (!parsed.success) throw new Error(parsed.error.issues[0]?.message);
@@ -63,14 +63,15 @@ export const createOrUpdateWallet = async (
 
     if (parsed.data.id) {
       const walletRef = doc(firestore, "wallets", parsed.data.id);
-      const snapshot = await getDoc(walletRef);
+      // Reject cached preflight. A plain updateDoc can stay locally pending until reconnect.
+      const snapshot = await getDocFromServer(walletRef);
       if (!snapshot.exists()) throw new Error("Wallet not found.");
       if (snapshot.data().uid !== uid) {
         throw new Error("You do not have permission to change this wallet.");
       }
-      await updateDoc(walletRef, {
-        name: parsed.data.name,
-        image,
+      await runTransaction(firestore, async tx => {
+        if (auth.currentUser !== owner) throw new Error("Account changed. Reopen the wallet form.");
+        tx.update(walletRef, { name: parsed.data.name, image });
       });
       return {
         success: true,

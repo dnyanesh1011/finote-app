@@ -62,3 +62,15 @@ it("reuses partition and report on metadata updates, then recalculates for chang
     vi.unstubAllGlobals();
   }
 });
+it("distinguishes cached emptiness from confirmed emptiness and offers reconnection",()=>{
+  const stale={...feed,cached:true,data:[]};
+  const overview=renderToStaticMarkup(h(Wallets,{wallets:stale,history:stale}));
+  expect(overview).not.toContain("Your first wallet");
+  expect(overview).toContain("out of date");
+  const {wallets,data}=ledgerFixtures(10);
+  const detail=renderToStaticMarkup(h(Wallets,{wallets:{...feed,data:wallets},selected:wallets[0],
+    history:{...stale,disconnected:true,data}}));
+  expect(detail).toContain("Reconnect history");
+  const stats=renderToStaticMarkup(h(Statistics,{wallets:stale,transactions:stale,period:"weekly",now:instant}));
+  expect(stats).not.toContain("No confirmed activity");
+});

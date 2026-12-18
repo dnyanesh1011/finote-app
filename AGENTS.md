@@ -1,5 +1,9 @@
 # Finote engineering guide
 
+## Phase 2 closed locally | Production NO-GO
+
+Phase 2F.5 passed 317/317 automated tests and 58/58 user-reported Expo Go checks on OnePlus 15R, 29/29 per runtime. See [Phase 2 completion and gated handoff](docs/phase-2-completion.md). Phase 3 requires explicit authorization. Earlier status and approval statements below are historical.
+
 ## Phase 2F.4 closed locally | Production NO-GO
 
 Read the [final acceptance and release gates](docs/phase-2f4-r5-motion.md). Glide is the default root-tab motion with 245ms opaque directional travel. Keep the persistent capsule, live icons, retained Statistics and Performance v2 modal gestures. Standard Expo Go acceptance passed 7/7, with Excellent smoothness and the previous freezing sensation reported completely eliminated. The cause remains unconfirmed. Minified physical comparison, signed Android verification and native measurements remain open. PIN stays deferred. Wait for explicit Phase 2F.5 authorization.

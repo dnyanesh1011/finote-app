@@ -1,5 +1,9 @@
 # Authentication and device privacy | Phase 2F.4-R
 
+## Phase 2 closed locally | Production NO-GO
+
+Phase 2F.5 passed 317/317 automated tests and 58/58 user-reported Expo Go checks on OnePlus 15R, 29/29 per runtime. See [Phase 2 completion and gated handoff](phase-2-completion.md). Phase 3 requires explicit authorization. Earlier status and approval statements below are historical. Defer covered announcements and drop notices on account replacement. Keep native privacy verification open.
+
 Phase 2F.4 closed locally. See [final R5 acceptance and outstanding gates](phase-2f4-r5-motion.md) for the current decision. Earlier acceptance and authorization notes below are historical. Keep production capture protection requested by default, synthetic overrides isolated, PIN deferred and signed-device verification open.
 
 ## Phase 2F.4-R3

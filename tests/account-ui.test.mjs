@@ -16,13 +16,13 @@ import { Exchange, Search } from "../components/discovery";
 import { ThemeProvider, useColors } from "../components/ui/theme";
 import { TransactionRow } from "../components/ui/finance";
 import { themes } from "../components/ui/tokens";
-const tx=vi.hoisted(()=>({login:vi.fn(),signUp:vi.fn(),save:vi.fn(),type:"income"}));
+const tx=vi.hoisted(()=>({login:vi.fn(),signUp:vi.fn(),save:vi.fn(),back:vi.fn(),type:"income"}));
 vi.mock("@/context/auth-context",()=>({useAuth:()=>({login:tx.login,signUp:tx.signUp,user:{uid:"fixture"}})}));
-vi.mock("@/context/wallet-feed",()=>({useWallets:()=>({data:[{id:"one",uid:"fixture",name:"Main",currencyCode:"INR",
+vi.mock("@/context/wallet-feed",()=>({useWallets:()=>({error:tx.error,retry:tx.retry,data:[{id:"one",uid:"fixture",name:"Main",currencyCode:"INR",
   amount:100,amountMinorUnits:10000,moneyVersion:2,currencyOrigin:"created-v1"}]})}));
 vi.mock("@/constants/data",()=>({expenseCategories:{food:{label:"Food",value:"food"}},transactionTypes:[]}));
 vi.mock("@/services/transaction-service",()=>({createTransactionId:()=>"fixed",createOrUpdateTransaction:tx.save}));
-vi.mock("expo-router",()=>({useLocalSearchParams:()=>({type:tx.type}),useNavigation:()=>({goBack:vi.fn(),isFocused:()=>true})}));
+vi.mock("expo-router",()=>({useLocalSearchParams:()=>({type:tx.type}),useNavigation:()=>({goBack:tx.back,isFocused:()=>true})}));
 vi.mock("@react-native-community/datetimepicker",()=>({default:"Date"}));
 
 const native = vi.hoisted(() => ({ dismiss: vi.fn(), focus: vi.fn() }));
@@ -189,7 +189,7 @@ async function renderAccount(component, props, verify) {
     const field = label => tree.root.findAllByType("Input").find(node => node.props.accessibilityLabel === label).props;
     const action = label => tree.root.findAllByType(Button).find(node => node.props.label === label).props;
     const press = label => tree.root.findAllByType("Pressable").find(node => node.props.accessibilityLabel === label).props;
-    await verify({ press, gate, back, field, action, text: () => JSON.stringify(tree.toJSON()) });
+    await verify({ tree, press, gate, back, field, action, text: () => JSON.stringify(tree.toJSON()) });
   } finally {
     await act(async () => tree?.unmount());
     vi.unstubAllGlobals();
@@ -408,4 +408,74 @@ it("warns for delayed locking and keeps lab status out of Settings",async()=>{
       expect(text).not.toContain("Synthetic diagnostics");
     }
   } finally {await act(async()=>tree?.unmount());vi.unstubAllGlobals();}
+});
+
+it("uses the same calendar day for picker, visible label and saved UTC date",async()=>{
+  tx.type="income";
+  tx.save.mockClear().mockResolvedValue({success:true});
+  await renderAccount(Transaction,{},async({tree,field,action,text})=>{
+    const dateButton=tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel?.startsWith("Date /"));
+    await act(async()=>dateButton.props.onPress());
+    // Model local midnight on January 15 at UTC+05:30 regardless of the host time zone.
+    const picked=new Date("2026-01-14T18:30:00Z");
+    picked.getFullYear=()=>2026; picked.getMonth=()=>0; picked.getDate=()=>15;
+    await act(async()=>tree.root.findByType("Date").props.onChange({},picked));
+    expect(text()).toContain("Jan 15, 2026");
+    await act(async()=>field("Amount INR").onChangeText("0.29"));
+    await act(async()=>action("Save income").onPress());
+    expect(tx.save.mock.calls[0][0].date.toISOString()).toBe("2026-01-15T00:00:00.000Z");
+  });
+});
+
+it("blocks pending exits, freezes the focused note and retains the exact draft for retry",async()=>{
+  tx.type="income";
+  tx.back.mockClear();
+  const ack=Promise.withResolvers();
+  tx.save.mockReset().mockReturnValueOnce(ack.promise).mockResolvedValue({success:true});
+  await renderAccount(Transaction,{},async({field,action,press,gate,text})=>{
+    await act(async()=>press("Add note").onPress());
+    await act(async()=>{field("Amount INR").onChangeText("0.29");field("Note (optional)").onChangeText("Pending");});
+    const submit=action("Save income").onPress;
+    await act(async()=>{void submit();void submit();});
+    expect(tx.save).toHaveBeenCalledOnce();
+    expect(gate.request()).toBe("block");
+    expect(field("Note (optional)").editable).toBe(false);
+    await act(async()=>ack.resolve({success:false,msg:"internal transport detail"}));
+    expect(text()).not.toContain("internal transport detail");
+    expect(field("Amount INR").value).toBe("0.29");
+    expect(field("Note (optional)").value).toBe("Pending");
+    expect(tx.back).not.toHaveBeenCalled();
+    await act(async()=>action("Save income").onPress());
+    expect(tx.save.mock.calls[1]).toEqual(tx.save.mock.calls[0]);
+    expect(tx.back).toHaveBeenCalledOnce();
+  });
+});
+
+it("contains wallet listener errors and provides a local retry",async()=>{
+  tx.error="private transport detail";
+  tx.retry=vi.fn();
+  try{
+    await renderAccount(Transaction,{},async({action,text})=>{
+      expect(text()).not.toContain(tx.error);
+      await act(async()=>action("Retry loading wallets").onPress());
+      expect(tx.retry).toHaveBeenCalledOnce();
+    });
+  } finally {delete tx.error;delete tx.retry;}
+});
+it("does not dismiss replacement navigation after an old submission resolves",async()=>{
+  tx.type="income";
+  const ack=Promise.withResolvers();
+  tx.save.mockReset().mockReturnValue(ack.promise);
+  tx.back.mockClear();
+  await renderAccount(Transaction,{},async({action,field,gate})=>{
+    await act(async()=>field("Amount INR").onChangeText("0.29"));
+    await act(async()=>{void action("Save income").onPress();});
+    expect(gate.pending).toBe(true);
+  });
+  await renderAccount(Transaction,{},async({gate,field})=>{
+    await act(async()=>ack.resolve({success:true}));
+    expect(tx.back).not.toHaveBeenCalled();
+    expect(gate.pending).toBe(false);
+    expect(field("Amount INR").value).toBe("");
+  });
 });

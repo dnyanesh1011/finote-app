@@ -1,3 +1,7 @@
+import { activityRows, walletSummary, type Activity } from "../utils/dashboard";
+import { historyFor, partition, report, type Wallet } from "../utils/analytics";
+import { dateRange, transactionCsv } from "../utils/utilities";
+import { amountText } from "../components/ui/amount";
 import { readFile } from "node:fs/promises";
 import {
   vi,
@@ -22,9 +26,12 @@ import type {
 import {
   collection,
   deleteDoc,
+  disableNetwork,
+  enableNetwork,
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   setDoc,
   Timestamp,
@@ -1368,4 +1375,167 @@ describe("atomic financial operations", () => {
     }
     expect(ids.size).toBe(2);
   });
+});
+
+describe("integrated ledger verification", () => {
+  it("reconciles acknowledged wallet, activity, report and CSV values at each revision", async () => {
+    const db = ownerDb();
+    const uid = "owner-a";
+    // Bind the dynamically imported wallet service to this test, even after the owner-switch cases.
+    vi.resetModules();
+    vi.doMock("@/config/firebase", () => ({auth:{currentUser:{uid}},firestore:db}));
+    try {
+      const {createOrUpdateWallet:save,createWalletRequestId} = await import("../services/wallet-service");
+      const wallet = await save({uid,name:"Daily",currencyCode:"INR",image:null},createWalletRequestId());
+      expect(wallet.success).toBe(true);
+      const walletId = wallet.data.id;
+      await seedWallet("other",{amount:11,transactionCount:0});
+      await seedWallet("quarantine",{legacy:true,amount:500});
+      const date=new Date("2026-01-15T00:00:00Z");
+      const range=dateRange("2026-01-15","2026-01-15");
+      async function verify(income:number,expense:number) {
+        const list=async (name:string)=>(await getDocs(query(collection(db,name),where("uid","==",uid))))
+          .docs.map(row=>({...row.data(),id:row.id}));
+        const wallets=await list("wallets") as Wallet[];
+        const items=await list("transactions") as Activity[];
+        const current=wallets.find(w=>w.id===walletId)!;
+        const balance=income-expense;
+        const count=Number(income>0)+Number(expense>0);
+        expect(current).toMatchObject({amount:balance/100,amountMinorUnits:balance,totalIncomeMinorUnits:income,
+          totalExpensesMinorUnits:expense,transactionCount:count});
+        expect(walletSummary(wallets)).toEqual({excluded:1,totals:[
+          {currency:"INR",balance,income,expense},{currency:"USD",balance:1100,income:0,expense:0}]});
+        expect(amountText({currency:"INR",minor:balance})).toBe("INR "+(balance/100).toFixed(2));
+        const history=historyFor(items,current);
+        expect(history).toHaveLength(count);
+        const csv=transactionCsv(uid,history,range).trim().split("\r\n");
+        expect(csv).toHaveLength(count+1);
+        for(const row of activityRows(history)){
+          const minor=row.type==="income" ? income : expense;
+          expect(row).toMatchObject({currency:"INR",minor,iso:date.toISOString()});
+          expect(csv.find(line=>line.startsWith('"'+row.id+'"'))).toContain('"INR","v2","2","'+minor+'","'+(minor/100).toFixed(2)+'"');
+        }
+        for(const period of ["weekly","monthly","yearly"] as const){
+          const groups=partition(items,wallets,period,date).groups;
+          if(count) expect(report(groups.get("INR")!,period,date)).toMatchObject({income,expense,net:balance});
+          else expect(groups.size).toBe(0);
+        }
+      }
+      await verify(0,0);
+      const credit=input({walletId,date,amount:1.25});
+      const debit=input({walletId,date,amount:0.29,type:"expense",category:"groceries"});
+      const burst=await Promise.all([create(db,credit,"credit"),create(ownerDb(),credit,"credit")]);
+      expect(burst.every(r=>r.success)).toBe(true);
+      await verify(125,0);
+      await create(db,debit,"debit"); // discard the acknowledgement and retry from a new client
+      expect((await create(ownerDb(),debit,"debit")).success).toBe(true);
+      await verify(125,29);
+      expect((await create(db,{...debit,amount:0.97},"overdraft")).success).toBe(false);
+      await verify(125,29);
+      expect((await runFinancialOperation(db,uid,{...debit,id:"debit",amount:1.25,revision:0})).success).toBe(true);
+      expect((await runFinancialDeletion(db,uid,"debit",0)).success).toBe(false);
+      await verify(125,125);
+      expect((await runFinancialDeletion(db,uid,"debit",1)).success).toBe(true);
+      await verify(125,0);
+      expect((await runFinancialDeletion(db,uid,"credit",0)).success).toBe(true);
+      expect((await create(ownerDb(),credit,"credit")).success).toBe(false);
+      await verify(0,0);
+    } finally {vi.doUnmock("@/config/firebase");vi.resetModules();}
+  },30000);
+
+  it("serializes conflicting revisions and a racing delete without a partial reversal",async()=>{
+    await seedWallet("wallet-a",{transactionCount:0});
+    const db=ownerDb();
+    expect((await create(db,input(),"race")).success).toBe(true);
+    const results=await Promise.all([
+      runFinancialOperation(db,"owner-a",input({id:"race",amount:0.29})),
+      runFinancialOperation(ownerDb(),"owner-a",input({id:"race",amount:0.96})),
+      runFinancialDeletion(ownerDb(),"owner-a","race",0),
+    ]);
+    expect(results.filter(r=>r.success)).toHaveLength(1);
+    const row=(await getDoc(doc(db,"transactions","race"))).data();
+    if(row) {
+      expect(row.revision).toBe(1);
+      expect([29,96]).toContain(row.amountMinorUnits);
+      expect(await readWallet()).toMatchObject({amountMinorUnits:row.amountMinorUnits,transactionCount:1});
+      expect((await runFinancialDeletion(db,"owner-a","race",1)).success).toBe(true);
+    }
+    expect(await readWallet()).toMatchObject({amountMinorUnits:0,totalIncomeMinorUnits:0,transactionCount:0});
+  },20000);
+
+  it("rejects a disconnected submission and reconnects with exactly one effect",async()=>{
+    await seedWallet("wallet-a",{transactionCount:0});
+    const db=ownerDb();
+    const draft=input({amount:0.29});
+    await disableNetwork(db);
+    try {
+      expect((await create(db,draft,"reconnect")).success).toBe(false);
+      expect(await readWallet()).toMatchObject({amountMinorUnits:0,transactionCount:0});
+    } finally {await enableNetwork(db);}
+    expect((await create(db,draft,"reconnect")).success).toBe(true);
+    expect((await create(ownerDb(),draft,"reconnect")).success).toBe(true);
+    expect(await readWallet()).toMatchObject({amountMinorUnits:29,transactionCount:1});
+  },20000);
+});
+
+it("never acknowledges an obsolete cached replay after the server has deleted the entry",async()=>{
+  await seedWallet("wallet-a",{transactionCount:0});
+  const db=ownerDb();
+  const draft=input({amount:0.29});
+  expect((await create(db,draft,"cached-replay")).success).toBe(true);
+  await getDoc(doc(db,"transactions","cached-replay"));
+  const sdk=await vi.importActual<typeof import("firebase/firestore")>("firebase/firestore");
+  let interrupted=false;
+  const intercept=(read:typeof getDoc)=>async(ref:DocumentReference)=>{
+    const snapshot=await read(ref);
+    if(!interrupted && ref.parent.id==="financialOperationTombstones"){
+      await disableNetwork(db);
+      const deleted=await runFinancialDeletion(ownerDb(),"owner-a","cached-replay",0);
+      interrupted=deleted.success;
+    }
+    return snapshot;
+  };
+  vi.resetModules();
+  vi.doMock("firebase/firestore",()=>({...sdk,getDoc:intercept(sdk.getDoc),getDocFromServer:intercept(sdk.getDocFromServer)}));
+  try{
+    const service=await import("../services/financial-operations");
+    const result=await service.runFinancialOperation(db,"owner-a",draft,{submissionId:"cached-replay"});
+    expect(interrupted).toBe(true);
+    expect(result.success).toBe(false);
+  } finally {
+    vi.doUnmock("firebase/firestore");
+    vi.resetModules();
+    await enableNetwork(db);
+  }
+  expect((await create(db,draft,"cached-replay")).success).toBe(false);
+  expect(await readWallet()).toMatchObject({amountMinorUnits:0,transactionCount:0});
+});
+
+it("does not queue a wallet rename against a disconnected cached document",async()=>{
+  const db=ownerDb();
+  const uid="owner-a";
+  vi.resetModules();
+  vi.doMock("@/config/firebase",()=>({auth:{currentUser:{uid}},firestore:db}));
+  try{
+    const {createOrUpdateWallet:save}=await import("../services/wallet-service");
+    const wallet=await save({uid,name:"Before",image:null,currencyCode:"INR"},"R".repeat(20));
+    expect(wallet.success).toBe(true);
+    const id=wallet.data.id;
+    const ref=doc(db,"wallets",id);
+    await getDoc(ref);
+    await disableNetwork(db);
+    let stop:()=>void=()=>{};
+    const queued=new Promise<string>(resolve=>{
+      stop=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+        if(snap.metadata.hasPendingWrites) resolve("queued");
+      });
+    });
+    const edit=save({uid,id,name:"Offline",image:null});
+    try{
+      expect(await Promise.race([queued,edit.then(r=>r.success?"saved":"rejected")])).toBe("rejected");
+    } finally {stop();await enableNetwork(db);await edit;}
+    expect(await readWallet(id)).toMatchObject({name:"Before",amountMinorUnits:0});
+    expect((await save({uid,id,name:"Online",image:null})).success).toBe(true);
+    expect(await readWallet(id)).toMatchObject({name:"Online",amountMinorUnits:0});
+  }finally{vi.doUnmock("@/config/firebase");vi.resetModules();}
 });

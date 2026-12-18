@@ -82,6 +82,10 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
     expect(text()).toContain("Loading balance");
     expect(text()).not.toContain("0.00");
     expect(text()).not.toContain("Balance unavailable");
+    act(()=>{for(const sub of [wallets,activity]) sub.next({...snapshot([]),metadata:{fromCache:true}});});
+    expect(text()).not.toContain("Create a wallet to start");
+    expect(text()).not.toContain("No transactions yet");
+    expect(text()).toContain("out of date");
     for (const entries of [[], [{ id: "old", amount: 42 }], [{ id: "broken", moneyVersion: 2, currencyOrigin: "created-v1", currencyCode: "INR" }]]) {
       act(() => wallets.next(snapshot(entries)));
       expect(text()).toContain("Balance unavailable");

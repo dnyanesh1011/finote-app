@@ -1,5 +1,9 @@
 # Finote production roadmap
 
+## Phase 2 closed locally | Production NO-GO
+
+Local automated gates passed. See the [integrated verification report and OnePlus protocol](phase-2f5-integrated-verification.md) for the seven corrected issues, remaining limitations and physical requirements. Earlier milestones below are historical. Current containment keeps client wallet deletion disabled and quarantines unverified history. Physical acceptance passed 58/58 and checkpoint closure was approved. See [Phase 2 completion and gated handoff](phase-2-completion.md) before seeking Phase 3 authorization.
+
 ## Release gates after local acceptance
 
 Production remains NO-GO. Require all of the following before pilot release.
@@ -12,7 +16,9 @@ Production remains NO-GO. Require all of the following before pilot release.
 - Backup and restoration rehearsal.
 - Private receipt and profile storage.
 - Credential restrictions and operational privacy controls.
-- Android release-build verification.
+- Native Google authentication verification, trusted password-policy enforcement and secure PIN architecture. Keep PIN deferred until approved.
+- Account deletion, retention decisions, monitoring and operational readiness.
+- Signed standalone Android verification, capture and recent-app privacy checks, native memory, performance and frame pacing.
 - Explicit pilot release approval.
 
 See [local acceptance and containment decisions](phase-2f0-remediation.md). Production remains NO-GO.

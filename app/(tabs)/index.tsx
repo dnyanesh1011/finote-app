@@ -24,7 +24,7 @@ export default function Home() {
   const uid = user?.uid;
   const recent = useMemo(() => uid
     ? [where("uid", "==", uid), orderBy("date", "desc"), limit(30)] : [], [uid]);
-  const transactions = useFirestoreData<TransactionType>("transactions", recent, !!uid);
+  const transactions = useFirestoreData<TransactionType>("transactions", recent, !!uid, true);
   const wallets = useWallets();
 
   if (!uid) return null;

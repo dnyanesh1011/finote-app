@@ -5,6 +5,7 @@ import {
   DocumentSnapshot,
   Firestore,
   getDoc,
+  getDocFromServer,
   runTransaction,
   Timestamp,
   Transaction,
@@ -428,13 +429,14 @@ export const runFinancialOperation = async (
     );
 
     if (!editing) {
-      const priorTombstone = await getDoc(tombstoneRef);
+      // A cached replay can outlive a deletion on another client. Never acknowledge it offline.
+      const priorTombstone = await getDocFromServer(tombstoneRef);
       if (priorTombstone.exists()) {
         throw new Error(
           "This transaction submission was already completed and deleted."
         );
       }
-      const priorSubmission = await getDoc(transactionRef);
+      const priorSubmission = await getDocFromServer(transactionRef);
       if (priorSubmission.exists()) {
         const priorData = priorSubmission.data();
         verifyReplay(priorData);

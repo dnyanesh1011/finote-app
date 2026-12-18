@@ -1,3 +1,5 @@
+import { useSubmission } from "../hooks/use-submission";
+import { exitGate } from "../utils/navigation-policy";
 import { SecurityPanel } from "../dev/security-panel";
 import { act, createElement as h, useContext } from "react";
 import { create } from "react-test-renderer";
@@ -121,4 +123,45 @@ it("auto-prompts once per lock, stays covered on cancellation and requires expli
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(env.fallback).toHaveBeenCalledOnce();
   }finally{await act(async()=>tree?.unmount());vi.unstubAllGlobals();}
+});
+it("keeps a pending submission single-flight through repeated immediate locks and delayed completion",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const storage={getItem:async()=>"0",setItem:vi.fn()};
+  const ack=Promise.withResolvers();
+  const gate=exitGate();
+  const dispatched=vi.fn(()=>ack.promise);
+  env.prompt.mockReset().mockResolvedValue({success:true});
+  function Form(){
+    const submission=useSubmission(env.uid,()=>true);
+    async function save(){
+      if (!gate.begin() || !submission.begin()) return;
+      await dispatched();
+      if(submission.active()) gate.pending=false;
+    }
+    return h("Form",{save,covered:useContext(Covered)});
+  }
+  let tree;
+  const form=()=>tree.root.findByType("Form").props;
+  const unlock=()=>act(async()=>tree.root.findByType("Modal").props.onShow());
+  try {
+    await act(async()=>{tree=create(h(DeviceSecurity,{storage},h(Form)));});
+    await unlock();
+    expect(form().covered).toBe(false);
+    await act(async()=>{void form().save();});
+    for(let cycle=0;cycle<12;cycle++){
+      await act(async()=>env.app("background"));
+      expect(form().covered).toBe(true);
+      await act(async()=>env.app("active"));
+      expect(gate.request()).toBe("block");
+      await act(async()=>{void form().save();});
+      if(cycle===11){
+        await act(async()=>ack.resolve());
+        expect(form().covered).toBe(true);
+        expect(gate.pending).toBe(false);
+      }
+      await unlock();
+      expect(form().covered).toBe(false);
+    }
+    expect(dispatched).toHaveBeenCalledOnce();
+  } finally {await act(async()=>tree?.unmount());vi.unstubAllGlobals();}
 });

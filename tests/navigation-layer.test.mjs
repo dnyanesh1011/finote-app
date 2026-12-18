@@ -188,3 +188,15 @@ it("keeps chart taps on the root outside the detector", async () => {
     });
   } finally { probe.route.name = name; }
 });
+
+it("cleans up listeners across 25 interrupted and completed modal visits",async()=>{
+  const removes=probe.remove.mock.calls.length;
+  const actions=probe.dispatch.mock.calls.length;
+  for(let i=0;i<25;i++) await withPanel(h("input"),async(_,pan)=>{
+    const drag={translationX:240,velocityX:350};
+    pan.onStart();pan.onUpdate(drag);pan.onEnd(drag,false);
+    await act(async()=>{pan.onStart();pan.onUpdate(drag);pan.onEnd(drag,true);});
+  });
+  expect(probe.remove.mock.calls.length-removes).toBe(50);
+  expect(probe.dispatch.mock.calls.length-actions).toBe(25);
+});

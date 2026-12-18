@@ -8,7 +8,7 @@ import type { TransactionType } from "@/types";
 export function useHistory(uid: string, walletId?: string) {
   const constraints = useMemo(() => uid && walletId ?
     [where("uid", "==", uid), where("walletId", "==", walletId)] : [], [uid, walletId]);
-  return useFirestoreData<TransactionType>("transactions", constraints, !!walletId);
+  return useFirestoreData<TransactionType>("transactions", constraints, !!walletId, true);
 }
 
 export function useReportFeed(uid: string, period: ReportingPeriod) {

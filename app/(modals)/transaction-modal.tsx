@@ -79,7 +79,7 @@ const TransactionModal = () => {
     transaction.category !== (oldTransaction.category ?? "") ||
     (transaction.date as Date).toDateString() !== (originalDate as Date).toDateString())
 
-  const { data: wallets, loading: walletLoading, error: walletError } = useWallets()
+  const { data: wallets, loading: walletLoading, error: walletError, retry: retryWallets, cached: walletCached } = useWallets()
 
   const uid = user?.uid
   useEffect(() => {
@@ -254,18 +254,19 @@ const TransactionModal = () => {
             error={amountError} onChangeText={value=>{setDraft(value); setAmountError(""); report("")}} />
         </View>
         {walletLoading && <InlineNotice kind="pending" message="Loading wallets..." />}
-        <InlineNotice message={walletError ?? ""} />
+        {walletError && <Button secondary label="Retry loading wallets" onPress={retryWallets} />}
+        {walletCached && <InlineNotice kind="info" message="Wallet data may be out of date. Reconnect before saving." />}
         {eligible.length !== wallets.length && <InlineNotice kind="info" message={reviewHelp.blocked} />}
         <View style={{...glass(c),overflow:"hidden"}}>
         {eligible.length ? <Picker label="Wallet" value={transaction.walletId}
           options={eligible.map(w=>({id:w.id,name:walletLabel(w.name,walletCurrency(w)!,hidden ? undefined :
             amountText({minor:w.amountMinorUnits!,currency:walletCurrency(w)!},locale))}))}
           onChange={walletId=>{report(""); setTransactionData({...transaction,walletId})}} /> :
-          !walletLoading && !walletError && <Label>Create or confirm a wallet before saving.</Label>}
+          !walletLoading && !walletError && !walletCached && <Label>Create or confirm a wallet before saving.</Label>}
         {expense && <Picker label="Expense category" value={transaction.category ?? ""}
           options={categories.map(item=>({id:item.value,name:item.label}))}
           onChange={category=>{report("");setTransactionData({...transaction,category})}} />}
-        <Tile row label={"Date / "+formatUtcCalendarDate(transaction.date as Date)} onPress={()=>setShowDatePicker(!showDatePicker)}>
+        <Tile row label={"Date / "+formatUtcCalendarDate(utcMidnightFromPickerDate(transaction.date as Date))} onPress={()=>setShowDatePicker(!showDatePicker)}>
           <View style={{flexDirection:"row",alignItems:"center",gap:space.sm}}>
             <Label variant="caption" tone="muted">Date</Label>
             <Label variant="label" style={{flex:1}}>{formatUtcCalendarDate(transaction.date as Date)}</Label>
@@ -279,7 +280,7 @@ const TransactionModal = () => {
           <Label tone="accent" variant="label">{note ? "Hide note" : transaction.description ? "Show note" : "+ Add note"}</Label>
         </Tile>
         </View>
-        {note && <Field label="Note (optional)" value={transaction.description} multiline
+        {note && <Field label="Note (optional)" editable={!loading} value={transaction.description} multiline
           onChangeText={description=>setTransactionData({...transaction,description})} />}
         <Label variant="caption" tone="muted">{transaction.image ? "Existing receipt retained." : "Receipts / uploads unavailable"}</Label>
         {editing && <Button secondary label="Delete transaction" disabled={loading} onPress={showDeleteAlert} />}
