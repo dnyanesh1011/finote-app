@@ -110,12 +110,3 @@ export function useVisibility() {
   const [hidden, setHidden] = useState(false);
   return persisted ?? { hidden, setHidden, ready: true, failed: false };
 }
-
-export function useAppearance() {
-  const prefs = usePreferences();
-  const [local, setLocal] = useState<"dark" | "light">("dark");
-  const update = prefs?.update;
-  const change = useCallback((theme: "dark" | "light") =>
-    update ? update({ theme }) : setLocal(theme), [update]);
-  return { scheme: prefs?.scheme ?? local, change };
-}

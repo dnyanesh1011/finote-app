@@ -13,6 +13,7 @@ vi.mock("@/components/ui/controls", () => ({ Button: "Button" }));
 vi.mock("@/components/ui/motion", () => ({ useMotionPolicy: () => ({
   refined: React.useContext(RefinedMotion), reduced: state.reduced,
 }) }));
+vi.mock("phosphor-react-native",()=>({CheckCircle:"SuccessIcon",Info:"InfoIcon"}));
 vi.mock("react-native", () => ({
   AccessibilityInfo: { announceForAccessibility: state.announces }, Keyboard: { dismiss: vi.fn() },
   KeyboardAvoidingView: "Keyboard", Platform: { OS: "android" }, Modal: "Modal", View: "View",
@@ -127,3 +128,5 @@ it("keeps v2 replacements visible on the existing shell", async () => {
   expect(state.mounts).toBe(1);
   expect(state.timers.every(animation => animation.to === 1)).toBe(true);
 });
+
+vi.mock("expo-linear-gradient",()=>({LinearGradient:()=>null}));

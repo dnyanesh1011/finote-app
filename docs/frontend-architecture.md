@@ -1,5 +1,15 @@
 # Finote frontend · Phase 2A
 
+Phase 2F.4 closed locally. See [final R5 acceptance and outstanding gates](phase-2f4-r5-motion.md) for the current decision. Earlier acceptance and authorization notes below are historical. Root tabs default to opaque 245ms Glide. Modals retain Performance v2.
+
+## Phase 2F.4-R3
+
+More now uses compact menu groups and shares sign-out with Profile. The security shortcut selects a scoped Settings view. Wallets and Statistics stay in root tabs. After a first Statistics visit the UID-keyed report owner retains its query through tab blur. Wallet metadata and report freshness are reported separately from loading. No global cache. See [R3 findings](phase-2f4-r3-auth-navigation.md).
+
+## Phase 2F.4-R | Historical remediation record
+
+Shared materials and form layout follow [glass](glass-design-system.md). The root owns appearance. See [transaction interaction counts](transaction-experience.md). Follow [remediation and physical checklist](phase-2f4-remediation.md).
+
 ## Motion contract
 
 Follow the [motion design system](motion-design-system.md) across navigation, feedback, controls, account flows and financial presentation. The accepted 2F.1 baseline takes precedence over future prototype ranges. Share tokens and keep motion independent from financial mutations.
@@ -76,10 +86,16 @@ Removed unused and duplicate imports and an unreachable upload return. The auth 
 
 ## Phase 2F.3 accepted motion
 
-[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO. Only the synthetic lab mounts Comparison above the shared providers. RefinedMotion defaults to true and holds no account data. Change the profile from More > Feedback examples between trials. Use the real routes and charts for comparison. Feedback decisions execute on explicit input. Retirement only clears the claimed surface. Keep the toast host stable and scope its timers to identity and owner. Keep focus decoration separate from SVG data coordinates. Use amountText for unsigned zero and balanceType for responsive financial cards. Native text can wrap and the full accessible value follows privacy masking.
+[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated motion regression fixes. Production NO-GO. Only the synthetic lab mounts Comparison above the shared providers. RefinedMotion defaults to true and holds no account data. Change the profile from More > Feedback examples between trials. Use the real routes and charts for comparison. Feedback decisions execute on explicit input. Retirement only clears the claimed surface. Keep the toast host stable and scope its timers to identity and owner. Keep focus decoration separate from SVG data coordinates. Use amountText for unsigned zero and balanceType for responsive financial cards. Native text can wrap and the full accessible value follows privacy masking.
 
 ### Lab benchmark boundary
 
 Benchmark lives above route and modal content under Comparison. The sampler and JS timer are session-scoped. Results are ephemeral numeric summaries. Standard exports exclude the entire diagnostics graph. The isolated Metro transformer is only for the explicit minified start command. Recheck the emulator, rate and upload boundaries if changing any local guard.
 
 The nested Android gesture detector uses initial native hit testing in the measured panel from max(28 dp, safe left inset) through 50% width. Native input handlers block the parent pan on text fields. The tab roots and chart controls remain outside that detector. G1-G8 confirmed arbitration and quality on device.
+
+## Phase 2F.4 | Account and credentials
+
+[Account handover](phase-2f4-profile-account-security.md). More opens the existing Profile route. Account, Security, Privacy and data sections reuse Page, Field, Button and the existing feedback host. Settings separates account privacy from device preferences. Account credentials forms keep secrets in transient component state. Profile, password, sign-out and export reuse useDraftExit. Native input ownership, sheet arbitration and the UID-keyed stack are unchanged.
+
+One Auth observer owns redirects. Profile loading, retry and name acknowledgement do not create another listener. Registration binds the initial name to the exact new Auth user even when the observer runs first. Never trust a stored profile for provider linkage or verification. Recovery stays on a neutral confirmation screen.

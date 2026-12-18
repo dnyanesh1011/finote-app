@@ -1,35 +1,23 @@
 import { firestore, auth } from "@/config/firebase";
-import { doc, updateDoc } from "firebase/firestore";
-import { UserDataType, ResponseType } from "../types";
-import { ensureUserProfile } from "./user-profile";
+import { doc, runTransaction } from "firebase/firestore";
+import { nameError } from "@/utils/account-security";
+import type { UserDataType, ResponseType } from "../types";
 
-export const updateUser = async (
-  uid: string,
-  updatedData: UserDataType
-): Promise<ResponseType> => {
+export async function updateUser(uid: string, updatedData: UserDataType, active: () => boolean): Promise<ResponseType> {
+  const owner = auth.currentUser;
+  const name = updatedData.name.trim();
+  if (!uid || !owner || owner.uid !== uid || nameError(name) || !active()) return { success: false };
   try {
-    const currentUser = auth.currentUser;
-    if (!currentUser || currentUser.uid !== uid) {
-      throw new Error("You do not have permission to change this profile.");
-    }
-    await ensureUserProfile(firestore, {
-      uid,
-      email: currentUser.email,
-      name: currentUser.displayName,
-      image: null,
+    const ref = doc(firestore, "users", uid);
+    await runTransaction(firestore, async transaction => {
+      const snapshot = await transaction.get(ref);
+      if (!active() || auth.currentUser !== owner || (snapshot.exists() && snapshot.data().uid && snapshot.data().uid !== uid))
+        throw new Error("Session changed.");
+      if (snapshot.exists()) transaction.update(ref, { name });
+      else transaction.set(ref, { uid, name, email: owner.email, image: null, createdAt: new Date() });
     });
-
-    const data = { name: updatedData.name.trim() };
-    const docRef = doc(firestore, "users", uid);
-    await updateDoc(docRef, data);
-    return { success: true, msg: "Updated Successfully" };
-  } catch (error) {
-    return {
-      success: false,
-      msg:
-        error instanceof Error
-          ? error.message
-          : "Could not update the user profile.",
-    };
+    return { success: active() && auth.currentUser === owner };
+  } catch {
+    return { success: false };
   }
-};
+}

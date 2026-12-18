@@ -6,10 +6,11 @@ import { saveExport } from "@/services/local-export";
 import { back } from "@/utils/account-routes";
 
 export default function ToolsRoute() {
-  const uid = useAuth().user?.uid;
+  const { user } = useAuth();
+  const uid = user?.uid;
   const { tool } = useLocalSearchParams<{ tool?: string }>();
   if (!uid) return null;
-  if (tool === "export") return <ExportForm key={uid} back={back}
+  if (tool === "export") return <ExportForm key={uid} email={user?.email} back={back}
     save={(from, through, active) => saveExport(uid, from, through, active)} />;
   return <Calculator key={JSON.stringify([uid, tool])} kind={tool === "split" ? "split" : "loan"} back={back} />;
 }

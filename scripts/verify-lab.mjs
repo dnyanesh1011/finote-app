@@ -1,9 +1,16 @@
+import { randomBytes } from "node:crypto";
+import { finishRecovery, policyError } from "../utils/password-policy.ts";
 import assert from "node:assert/strict";
 import { initializeApp, deleteApp } from "firebase/app";
 import { initializeAuth, connectAuthEmulator, signInWithEmailAndPassword, updatePassword, reauthenticateWithCredential,
-  EmailAuthProvider, inMemoryPersistence, signOut } from "firebase/auth";
+  EmailAuthProvider, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, inMemoryPersistence, signOut } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator, collection, query, where, getDocsFromServer, doc, getDocFromServer,
   setDoc, updateDoc, terminate } from "firebase/firestore";
+function fresh(email) {
+  let value;
+  do { value = "Aa7" + randomBytes(20).toString("hex"); } while (policyError(value,email));
+  return value;
+}
 
 export async function verify(lab, session) {
   const host = "127.0.0.1";
@@ -36,10 +43,34 @@ export async function verify(lab, session) {
         await setDoc(profile, { uid, email, name: "Sample", image: null, createdAt: new Date() });
         await updateDoc(profile, { name: "Local edit" });
         assert.equal((await getDocFromServer(profile)).data().name, "Local edit");
+        assert.equal(auth.emulatorConfig?.host, host);
+        assert.equal(lab.project, "demo-finote-lab");
+        assert.ok(user.providerData.some(provider => provider.providerId === "password"));
+        await assert.rejects(reauthenticateWithCredential(user, EmailAuthProvider.credential(email, "incorrect-synthetic-input")),
+          error => ["auth/invalid-credential", "auth/wrong-password"].includes(error.code));
         await reauthenticateWithCredential(user, EmailAuthProvider.credential(email, "FinoteDemo1!"));
-        await updatePassword(user, "OnlyForLab2!");
+        const prior = fresh(email);
+        await updatePassword(user, prior);
         await signOut(auth);
-        await signInWithEmailAndPassword(auth, email, "OnlyForLab2!");
+        await signInWithEmailAndPassword(auth, email, prior);
+        await signOut(auth);
+        await sendPasswordResetEmail(auth, email);
+        const actions = await (await fetch("http://" + host + ":" + lab.auth +
+          "/emulator/v1/projects/" + lab.project + "/oobCodes", {redirect:"error"})).json();
+        const code = actions.oobCodes.findLast(item => item.email === email && item.requestType === "PASSWORD_RESET")?.oobCode;
+        assert.ok(code && (await verifyPasswordResetCode(auth,code)) === email);
+        const reset = fresh(email);
+        const confirm = (action, value) => confirmPasswordReset(auth,action,value);
+        const rejected = "Request a new reset link.";
+        assert.equal(await finishRecovery(randomBytes(16).toString("hex"),reset,email,confirm), rejected);
+        assert.ok(await finishRecovery(code,"invalid",email,confirm));
+        assert.equal(await finishRecovery(code,reset,email,confirm),"");
+        assert.equal(await finishRecovery(code,reset,email,confirm),rejected);
+        await assert.rejects(signInWithEmailAndPassword(auth,email,prior),
+          error => ["auth/invalid-credential","auth/wrong-password"].includes(error.code));
+        assert.ok((await signInWithEmailAndPassword(auth,email,reset)).user.uid === uid);
+        await signOut(auth);
+        console.log("Verified change, recovery request, action, invalid input, completion, replay denial and both logins.");
         assert.notEqual((await (await request("reset/standard")).json()).email, email);
       }
       const history = (action, token, review = "", choices = "") =>

@@ -1,3 +1,6 @@
+import { CheckCircle, Info } from "phosphor-react-native";
+import { Covered } from "@/context/device-lock";
+import { glass, feedbackMotion as timing, radius, space } from "./tokens";
 import { RestoreGestureTiming, enterCurve, exitCurve, refinement, settleTiming } from "@/utils/motion-profile";
 import React, { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { AccessibilityInfo, findNodeHandle, Keyboard, KeyboardAvoidingView, Modal, Platform,
@@ -13,7 +16,6 @@ import { Button } from "./controls";
 import { useMotionPolicy } from "./motion";
 import { Overlay, SheetContext, SheetDismiss } from "./surfaces";
 import { Label, useColors } from "./theme";
-import { elevation, feedbackMotion as timing, radius, space } from "./tokens";
 
 type Store = ReturnType<typeof createFeedback>;
 
@@ -46,7 +48,7 @@ function Toast({ toast, store }: { toast: Notice; store: Store }) {
   const previous = useRef<Notice | null>(null);
   const style = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (progress.value - 1) * refinement.toastLift }],
+    transform: [{ translateY: (progress.value - 1) * refinement.toastLift }, {scale:0.96+0.04*progress.value}],
   }));
   useLayoutEffect(() => {
     if (previous.current !== toast) AccessibilityInfo.announceForAccessibility(toast.message);
@@ -62,18 +64,21 @@ function Toast({ toast, store }: { toast: Notice; store: Store }) {
     const expire = () => store.expire(toast);
     const timer = setTimeout(() => {
       if (!refined || reduced) return expire();
-      progress.value = withTiming(0, { duration: timing.exit, easing: exitCurve }, done => {
+      progress.value = withTiming(0, { duration: timing.toastExit, easing: exitCurve }, done => {
         if (done) runOnJS(expire)();
       });
     }, timing.hold);
     return () => { clearTimeout(timer); cancelAnimation(progress); };
   }, [toast, store, progress, refined, reduced, steady]);
+  const Icon=toast.kind==="success" ? CheckCircle : Info;
   return <Animated.View pointerEvents="none" entering={reduced || refined ? undefined : FadeIn.duration(timing.toast)}
-    exiting={reduced || refined ? undefined : FadeOut.duration(timing.exit)}
-    style={[refined && style, elevation.floating, { position: "absolute", top: top + 64, alignSelf: "center",
-      maxWidth: "90%", backgroundColor: c.raised, borderRadius: radius.lg, paddingVertical: space.md,
-      paddingHorizontal: space.lg, borderWidth: 1, borderColor: c.outline }]}>
-    <Label variant="label" tone={toast.kind === "success" ? "income" : "ink"}>{toast.message}</Label>
+    exiting={reduced || refined ? undefined : FadeOut.duration(timing.toastExit)}
+    style={[refined && style, { position: "absolute", top: top + 64, alignSelf: "center",
+      maxWidth: "90%", ...glass(c,"floating"), borderRadius:radius.pill,
+      flexDirection:"row",alignItems:"center",gap:space.sm,paddingVertical:space.md,
+      paddingHorizontal:space.xl,elevation:3,shadowOpacity:0.09,shadowRadius:8 }]}>
+    <Icon size={20} weight="fill" color={toast.kind==="success" ? c.income : c.accent} />
+    <Label variant="primary" style={{flexShrink:1}}>{toast.message}</Label>
   </Animated.View>;
 }
 
@@ -93,6 +98,7 @@ type SurfaceProps = React.PropsWithChildren<{ sheet?: boolean; title: string; ca
   onClose: () => void; action?: string; destructive?: boolean; onDecision?: (accept: boolean) => void }>;
 
 function Surface({ sheet, title, cancel, onClose, action, destructive, onDecision, children }: SurfaceProps) {
+  const covered = React.useContext(Covered);
   const { reduced, refined = true } = useMotionPolicy();
   const c = useColors();
   const { height } = useWindowDimensions();
@@ -158,7 +164,7 @@ function Surface({ sheet, title, cancel, onClose, action, destructive, onDecisio
     transform: sheet || !refined ? [{ translateY: offset.value * (sheet ? measured.value : 12) }] :
       [{ translateY: offset.value * refinement.dialogLift }, { scale: 1 - (1 - refinement.dialogScale) * offset.value }],
   }));
-  return <Modal transparent visible animationType="none" onShow={show} onRequestClose={cancelOnly}>
+  return <Modal transparent visible={!covered} animationType="none" onShow={show} onRequestClose={cancelOnly}>
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.veil }, backdrop]}>
@@ -168,16 +174,16 @@ function Surface({ sheet, title, cancel, onClose, action, destructive, onDecisio
           alignItems: "center", paddingHorizontal: sheet ? 0 : space.lg }}>
           <Animated.View accessibilityViewIsModal onAccessibilityEscape={cancelOnly}
             onLayout={sheet ? e => { measured.value = Math.max(1, e.nativeEvent.layout.height + 48); } : undefined}
-            style={[elevation.floating, { maxHeight: "92%", width: "100%", maxWidth: sheet ? 640 : 440,
-              backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md }, panel]}>
+            style={[{ maxHeight: "92%", width: "100%", maxWidth: sheet ? 640 : 440,
+              ...glass(c,"floating"), borderTopWidth:2, borderRadius: radius.lg, padding: space.lg, gap: space.md }, panel]}>
             {sheet && <GestureDetector gesture={pan}>
               <Animated.View accessible={false} style={{ height: 48, justifyContent: "center", alignItems: "center" }}>
                 <View style={{ width: 42, height: 5, borderRadius: radius.pill, backgroundColor: c.outline }} />
               </Animated.View>
             </GestureDetector>}
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg }}>
+            <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg }}>
               <View ref={heading} accessible accessibilityRole="header" accessibilityLabel={title}>
-                <Label variant="heading" tone={destructive ? "expense" : "ink"}>{title}</Label>
+                <Label variant="section" tone={destructive ? "expense" : "ink"}>{title}</Label>
               </View>
               <SheetDismiss.Provider value={close}>{children}</SheetDismiss.Provider>
               {!sheet && <Button label={cancel} secondary={!destructive} onPress={cancelOnly} />}

@@ -1,3 +1,4 @@
+import { Lifecycle } from "@/context/lifecycle";
 import { firestore } from "@/config/firebase";
 import {
   collection,
@@ -7,13 +8,15 @@ import {
   Query,
   QueryConstraint,
 } from "firebase/firestore";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useContext, useCallback, useEffect, useMemo, useState } from "react";
 
 export const useFirestoreData = <T = DocumentData>(
   collectionName: string,
   constraints: QueryConstraint[] = [],
-  enabled: boolean = true
+  enabled: boolean = true,
+  trackFreshness = false
 ) => {
+  const observer=useContext(Lifecycle);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(n => n + 1), []);
   const firestoreQuery = useMemo<Query<DocumentData> | null>(
@@ -28,6 +31,8 @@ export const useFirestoreData = <T = DocumentData>(
     data: (T & { id: string })[];
     error: string | null;
     loading: boolean;
+    cached?:boolean;
+    disconnected?:boolean;
   }>({ query: null, data: [], error: null, loading: true });
 
   useEffect(() => {
@@ -39,12 +44,24 @@ export const useFirestoreData = <T = DocumentData>(
       };
     }
 
-    setResult({ query: firestoreQuery, data: [], error: null, loading: true });
+    setResult(previous => previous.query===firestoreQuery && previous.disconnected
+      ? previous : { query: firestoreQuery, data: [], error: null, loading: true });
 
+    let first=true;
     const unsubscribe = onSnapshot(
       firestoreQuery,
+      {includeMetadataChanges:trackFreshness},
       (snapshot) => {
         if (!active) return;
+        const cached=trackFreshness && !!(snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites);
+        const initial=first;
+        first=false;
+        if (!initial && trackFreshness && snapshot.docChanges?.().length === 0) {
+          setResult(previous=>previous.query===firestoreQuery && !previous.loading && !previous.error
+            ? {...previous,cached,disconnected:false}
+            : {query:firestoreQuery,data:[],error:null,loading:false,cached});
+          return;
+        }
         const fetchedData = snapshot.docs.map((doc) => ({
           ...doc.data(),
           id: doc.id,
@@ -52,7 +69,7 @@ export const useFirestoreData = <T = DocumentData>(
         if (active) {
           setResult({
             query: firestoreQuery,
-            data: fetchedData,
+            data: fetchedData, cached,
             error: null,
             loading: false,
           });
@@ -62,7 +79,10 @@ export const useFirestoreData = <T = DocumentData>(
         if (!active) return;
         console.error("Firestore subscription failed", err.code);
         if (active) {
-          setResult({
+          setResult(previous=>trackFreshness && collectionName==="transactions" && err.code==="unavailable" && previous.query===firestoreQuery &&
+            !previous.loading && !previous.error && previous.data.length>0
+            ? {...previous,cached:true,disconnected:true}
+            : {
             query: firestoreQuery,
             data: [],
             error: err.message,
@@ -72,11 +92,13 @@ export const useFirestoreData = <T = DocumentData>(
       }
     );
 
+    observer?.subscribe();
     return () => {
+      observer?.unsubscribe();
       active = false;
       unsubscribe();
     };
-  }, [enabled, firestoreQuery, attempt]);
+  }, [enabled, firestoreQuery, attempt, trackFreshness, collectionName, observer]);
 
   if (result.query !== firestoreQuery) {
     return {
@@ -86,5 +108,5 @@ export const useFirestoreData = <T = DocumentData>(
       error: null,
     };
   }
-  return { retry, data: result.data, loading: result.loading, error: result.error };
+  return { retry, cached: result.cached,disconnected:result.disconnected, data: result.data, loading: result.loading, error: result.error };
 };

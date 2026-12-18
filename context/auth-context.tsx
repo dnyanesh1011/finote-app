@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { policyError } from "@/utils/password-policy";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AuthContextType, UserType } from "@/types";
 import {
   createUserWithEmailAndPassword,
@@ -12,6 +13,9 @@ import {
 import { auth, firestore } from "@/config/firebase";
 import { useRouter } from "expo-router";
 import { ensureUserProfile } from "@/services/user-profile";
+
+import { updateUser } from "@/services/user-service";
+import { busyMessage, nameError, passwordAvailable, recoveryEmail, resetAccepted, safeFailure, sessionChanged } from "@/utils/account-security";
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
@@ -28,197 +32,137 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!initializing) router.replace(uid ? "/(tabs)" : "/(auth)/welcome");
   }, [initializing, uid, router]);
 
-  // Handle normal sign in status change
+  const session = useRef(auth.currentUser);
+  const pending = useRef<symbol | null>(null);
+  // A registration can notify the observer before the credential promise resolves.
+  // Only apply the requested name to the exact Firebase user returned by creation.
+  const registration = useRef<Promise<{ account: typeof auth.currentUser; name: string } | null> | null>(null);
+  const profileRevision = useRef(0);
+  const loadProfile = useCallback(async (account: NonNullable<typeof auth.currentUser>) => {
+    const version = authGeneration.current;
+    const revision = ++profileRevision.current;
+    const active = () => auth.currentUser === account && authGeneration.current === version &&
+      profileRevision.current === revision;
+    const identity = { uid: account.uid, email: account.email, name: account.displayName,
+      emailVerified: account.emailVerified, passwordLinked: passwordAvailable(account) };
+    setUser({ ...identity, profileLoading: true });
+    const creating = registration.current;
+    registration.current = null;
+    const created = creating && await creating;
+    if (!active()) return;
+    try {
+      const profile = await ensureUserProfile(firestore, { uid: account.uid, email: account.email,
+        name: account.displayName, image: null }, created?.account === account ? created.name : undefined, active);
+      const saved = typeof profile.name === "string" && !nameError(profile.name) ? profile.name.trim() : identity.name;
+      if (active()) setUser({ ...identity, name: saved });
+    } catch {
+      if (active()) setUser({ ...identity, profileUnavailable: true });
+    }
+  }, []);
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      const generation = ++authGeneration.current;
-      if (firebaseUser) {
-        setUser({
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          name: firebaseUser.displayName,
-        });
-        void ensureUserProfile(firestore, {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          name: firebaseUser.displayName,
-          image: null,
-        })
-          .then((profile) => {
-            if (
-              auth.currentUser?.uid === firebaseUser.uid &&
-              authGeneration.current === generation
-            ) {
-              setUser(profile);
-            }
-          })
-          .catch(() => {
-            if (
-              auth.currentUser?.uid === firebaseUser.uid &&
-              authGeneration.current === generation
-            ) {
-              console.error("Could not load or recover the signed-in user profile.");
-            }
-          });
-      } else {
-        setUser(null);
-      }
+    const invalidate = () => ++authGeneration.current;
+    const unsubscribe = onAuthStateChanged(auth, account => {
+      invalidate();
+      session.current = account;
+      pending.current = null;
+      if (account) void loadProfile(account);
+      else setUser(null);
       setInitializing(false);
     });
-    return () => unsubscribe();
-  }, []);
+    return () => { invalidate(); unsubscribe(); };
+  }, [loadProfile]);
 
-  // login function
-  const login = async (email: string, password: string) => {
+  const generation = authGeneration.current;
+  const captured = session.current;
+  const current = () => generation === authGeneration.current && auth.currentUser === captured;
+  const owner = () => current() && !!captured && captured.uid === uid;
+  const stale = { success: false, msg: sessionChanged };
+  const busy = { success: false, msg: busyMessage };
+  async function exclusive(work: () => Promise<{ success: boolean; msg?: string }>) {
+    if (!current()) return stale;
+    if (pending.current) return busy;
+    const token = Symbol();
+    pending.current = token;
+    try { return await work(); }
+    finally { if (pending.current === token) pending.current = null; }
+  }
+
+  const login = (email: string, password: string) => exclusive(async () => {
+    if (captured) return stale;
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       return { success: true };
-    } catch (error: any) {
-      let msg = error.message;
-      if (msg === "Firebase: Error (auth/invalid-credential).") {
-        msg = "Wrong credentials";
-      }
-      if (msg === "Firebase: Error (auth/user-not-found).") {
-        msg = "User not found";
-      }
-      if (msg === "Firebase: Error (auth/wrong-password).") {
-        msg = "Wrong password";
-      }
-      if (msg === "Firebase: Error (auth/too-many-requests).") {
-        msg = "Too many requests";
-      }
-      if (msg === "Firebase: Error (auth/invalid-email).") {
-        msg = "Invalid email";
-      }
-      return { success: false, msg };
-    }
-  };
+    } catch (error) { return safeFailure(error, "login"); }
+  });
 
-  //signUp function
-  const signUp = async (email: string, password: string, name: string) => {
+  const signUp = (email: string, password: string, name: string) => exclusive(async () => {
+    if (captured || nameError(name)) return { success: false };
+    const issue = policyError(password,email);
+    if (issue) return { success:false, msg:issue };
+    const creating = createUserWithEmailAndPassword(auth, email.trim(), password)
+      .then(({ user: account }) => ({ account, name: name.trim() }), () => null);
+    registration.current = creating;
+    const created = await creating;
+    if (!created || auth.currentUser !== created.account) {
+      if (registration.current === creating) registration.current = null;
+      return { success: false, msg: "Check your details and connection, or try signing in." };
+    }
+    return { success: true };
+  });
+
+  const forgotPassword = (email: string) => exclusive(async () => {
+    if (captured) return stale;
+    if (!recoveryEmail.safeParse(email.trim()).success) return { success: false, msg: "Enter a valid email address." };
     try {
-      const response = await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
-      await ensureUserProfile(
-        firestore,
-        {
-          uid: response.user.uid,
-          email: response.user.email,
-          name: response.user.displayName,
-          image: null,
-        },
-        name
-      );
-      return { success: true };
-    } catch (error: any) {
-      let msg = error.message;
-      if (msg.includes("(auth/email-already-in-use)")) {
-        msg = "Email already in use";
-      }
-      if (msg.includes("(auth/network-request-failed)")) {
-        msg = "Invalid email";
-      }
-      return { success: false, msg };
-    }
-  };
+      await sendPasswordResetEmail(auth, email.trim());
+      return current() ? { success: true, msg: resetAccepted } : stale;
+    } catch (error) { return current() ? safeFailure(error, "reset") : stale; }
+  });
 
-  // forgot password function
-  const forgotPassword = async (email: string) => {
+  const saveName = async (name: string) => (await exclusive(async () => {
+    if (!owner() || !uid || nameError(name)) return stale;
+    const result = await updateUser(uid, { name }, owner);
+    if (!owner() || !result.success) return stale;
+    profileRevision.current++;
+    setUser(previous => previous?.uid === uid ? { ...previous, name: name.trim(), profileUnavailable: false } : previous);
+    return { success: true };
+  })).success;
+
+  const verifyPassword = async (value: string) => (await exclusive(async () => {
+    if (!owner() || !value || !captured?.email || !passwordAvailable(captured)) return stale;
+    const email = captured.email;
     try {
-      await sendPasswordResetEmail(auth, email);
-      return { success: true };
-    } catch (error: any) {
-      let msg = error.message;
-      if (msg.includes("(auth/network-request-failed)")) msg = "Network error";
-      if (msg.includes("(auth/invalid-email)")) msg = "Invalid email";
-      return { success: false, msg };
-    }
-  };
+      await reauthenticateWithCredential(captured, EmailAuthProvider.credential(email,value));
+      return { success:owner() && captured.email === email && passwordAvailable(captured) };
+    } catch { return { success:false }; }
+  })).success;
 
-  // update user data
-  const updateUserData = async (uid: string) => {
+  const updatePassword = (oldPassword: string, newPassword: string) => exclusive(async () => {
+    if (!owner() || !captured?.email || !passwordAvailable(captured)) return stale;
+    if (!oldPassword || newPassword === oldPassword || policyError(newPassword,captured.email)) return { success: false, msg: "Check both passwords." };
+    const email = captured.email;
     try {
-      const firebaseUser = auth.currentUser;
-      if (!firebaseUser || firebaseUser.uid !== uid) return;
-      const generation = authGeneration.current;
-      const profile = await ensureUserProfile(firestore, {
-        uid: firebaseUser.uid,
-        email: firebaseUser.email,
-        name: firebaseUser.displayName,
-        image: null,
-      });
-      if (
-        auth.currentUser?.uid === uid &&
-        authGeneration.current === generation
-      ) {
-        setUser(profile);
-      }
-    } catch {
-      console.error("Could not load or recover the signed-in user profile.");
-    }
-  };
-
-  const updatePassword = async (
-    oldPassword: string,
-    newPassword: string
-  ): Promise<{ success: boolean; msg?: string }> => {
+      await reauthenticateWithCredential(captured, EmailAuthProvider.credential(email, oldPassword));
+    } catch (error) { return owner() ? safeFailure(error, "reauth") : stale; }
+    if (!owner() || captured.email !== email || !passwordAvailable(captured)) return stale;
     try {
-      const user = auth.currentUser;
-      if (!user || !user.email) {
-        return { success: false, msg: "Không tìm thấy người dùng" };
-      }
+      await firebaseUpdatePassword(captured, newPassword);
+      return owner() ? { success: true } : stale;
+    } catch (error) { return owner() ? safeFailure(error, "password") : stale; }
+  });
 
-      const credential = EmailAuthProvider.credential(user.email, oldPassword);
-      await reauthenticateWithCredential(user, credential);
-
-      await firebaseUpdatePassword(user, newPassword);
-
-      return { success: true, msg: "Cập nhật mật khẩu thành công" };
-    } catch (error: any) {
-      let msg = error.message;
-      if (msg.includes("(auth/invalid-credential)")) {
-        msg = "Mật khẩu cũ không chính xác";
-      }
-      return { success: false, msg };
-    }
-  };
-
-  const logout = async () => {
+  const logout = () => exclusive(async () => {
+    if (!owner()) return stale;
     try {
       await auth.signOut();
-      setUser(null);
+      return { success: auth.currentUser === null };
+    } catch { return { success: false, msg: "Sign-out unconfirmed. Check your account and retry." }; }
+  });
 
-      // if (isGoogleSignIn) {
-      //   try {
-      //     await GoogleSignin.signOut();
-      //   } catch (error) {
-      //     console.error("Error signing out from Google:", error);
-      //   } finally {
-      //     setIsGoogleSignIn(false);
-      //   }
-      // }
-
-
-      return { success: true };
-    } catch (error: any) {
-      console.error("Could not sign out the current user.");
-      return { success: false, msg: error.message };
-    }
+  const retryProfile = () => {
+    if (captured && owner() && user?.profileUnavailable) void loadProfile(captured);
   };
-
-  const contextValue: AuthContextType = {
-    user,
-    setUser,
-    login,
-    signUp,
-    updateUserData,
-    forgotPassword,
-    logout,
-    updatePassword,
-  };
+  const contextValue: AuthContextType = { user, verifyPassword, retryProfile, saveName, login, signUp, forgotPassword, logout, updatePassword };
 
   return (
     <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>

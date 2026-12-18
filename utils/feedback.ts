@@ -1,3 +1,4 @@
+import { policyError } from "./password-policy";
 export type Notice = { kind: "success" | "info"; message: string };
 export type Decision = {
   title: string; message: string; cancel: string; action: string;
@@ -65,10 +66,10 @@ export function walletNameError(name: string) {
   return !name.trim() ? "Enter a wallet name." : name.trim().length > 80 ? "Use up to 80 characters." : "";
 }
 
-export function passwordError(old: string, next: string, repeat: string) {
+export function passwordError(old: string, next: string, repeat: string, email = "") {
   if (!old.trim() || !next.trim() || !repeat.trim()) return "Enter all three passwords.";
   if (next !== repeat) return "The new passwords do not match.";
-  return next.length < 6 ? "Use at least 6 characters for your new password." : "";
+  return old === next ? "Choose a different password." : policyError(next, email);
 }
 
 export const reviewHelp = {

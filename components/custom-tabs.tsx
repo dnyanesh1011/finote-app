@@ -1,71 +1,57 @@
+import React,{ useContext, useState } from "react";
+import { MeasureTab } from "./ui/tab-clearance";
+import { glass, material, motion } from "./ui/tokens";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { Capsule,LiveTab } from "./live-tab";
+import { dockFrame,Frame } from "@/utils/tab-motion";
+import { Covered } from "@/context/device-lock";
+import { useMotionPolicy, usePressFeedback, useSelection } from "./ui/motion";
+
 import Animated from "react-native-reanimated";
-import { tabEnter, useMotionPolicy, useSelection } from "./ui/motion";
-import { motion } from "./ui/tokens";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Icons from "phosphor-react-native";
+
 import {
 	Platform,
 	StyleSheet,
-	Text, // Import Text for the labels
+	Text,
 	Pressable,
 	View,
 } from "react-native";
-import { useColors } from "./ui/theme";
+import { useColors,useType } from "./ui/theme";
 import { usePreferences } from "@/context/preferences";
 import { scale, verticalScale } from "@/utils/styling";
 
+function DockButton({children,...props}:React.PropsWithChildren<Omit<React.ComponentProps<typeof Pressable>,"children">>){
+  const feedback=usePressFeedback(useContext(Covered));
+  return <Pressable {...props} onPressIn={()=>feedback.press(true)} onPressOut={()=>feedback.press(false)}>
+    <Animated.View style={[{alignItems:"center"},feedback.style]}>{children}</Animated.View>
+  </Pressable>;
+}
+
 export default function CustomTabs({ state, descriptors, navigation }: BottomTabBarProps) {
+	const caption=useType("metadata");
+	const measure=useContext(MeasureTab);
 	const tick = useSelection();
-	const { reduced, refined, indicator } = useMotionPolicy();
+	const covered=useContext(Covered);
+	const reduced=useMotionPolicy().reduced || covered;
+	const [frames,record]=useState<Record<string,Frame>>({});
 	const { bottom, left, right } = useSafeAreaInsets();
 	const c = useColors();
 	const scheme = usePreferences()?.scheme ?? "dark";
-	const tabbarIcons: any = {
-		index: (isFocused: boolean) => (
-			<Icons.House
-				size={28} // Slightly smaller size to accommodate label
-				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? c.accent : c.muted}
-			/>
-		),
-		statistics: (isFocused: boolean) => (
-			<Icons.ChartBar
-				size={28}
-				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? c.accent : c.muted}
-			/>
-		),
-		wallet: (isFocused: boolean) => (
-			<Icons.Wallet
-				size={28}
-				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? c.accent : c.muted}
-			/>
-		),
-		more: (isFocused: boolean) => (
-			<Icons.SquaresFour
-				size={28}
-				weight={isFocused ? "fill" : "regular"}
-				color={isFocused ? c.accent : c.muted}
-			/>
-		),
-	};
-
 	return (
-		<View style={{ backgroundColor: c.canvas, paddingBottom: Math.max(bottom, verticalScale(12)),
+		<View pointerEvents="box-none" onLayout={event=>measure(event.nativeEvent.layout.height)}
+      style={{ position:"absolute", bottom:0, left:0, right:0, paddingBottom: Math.max(bottom, verticalScale(12)),
 			paddingLeft: Math.max(left ?? 0, scale(20)), paddingRight: Math.max(right ?? 0, scale(20)) }}>
 			<View style={styles.tabBarShadow}>
-				<View style={styles.tabBarContainer}>
+				<View style={[glass(c,"floating"),styles.tabBarContainer,{backgroundColor:c.previous ? c.surface : material(c).dock}]}>
 
 					{Platform.OS === "ios" ? (
-						<BlurView style={styles.blurView} intensity={85} tint={scheme} />
-					) : (
-						<View style={[styles.androidFallback, { backgroundColor: c.surface }]} />
-					)}
+						<BlurView style={styles.blurView} intensity={32} tint={scheme} />
+					) : null}
 
-					{state.routes.map((route, index) => {
+					<Capsule reduced={reduced} frame={frames[state.routes[state.index].key]} />
+          {state.routes.map((route, index) => {
 						const { options } = descriptors[route.key];
 						const label = typeof options.tabBarLabel === "string" ? options.tabBarLabel : options.title ?? route.name;
 
@@ -94,8 +80,9 @@ export default function CustomTabs({ state, descriptors, navigation }: BottomTab
 						const textColor = isFocused ? c.accent : c.muted;
 
 						return (
-							<Pressable
-								key={route.name}
+							<DockButton
+								key={route.key}
+                onLayout={event=>{const frame=event.nativeEvent.layout; record(old=>dockFrame(old,route.key,frame));}}
 								accessibilityState={isFocused ? { selected: true } : {}}
 								accessibilityRole="tab"
 								accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
@@ -105,14 +92,11 @@ export default function CustomTabs({ state, descriptors, navigation }: BottomTab
 								pressRetentionOffset={motion.retention}
 								style={({ pressed }) => [styles.tabBarItem, pressed && { opacity: motion.pressedOpacity }]}
 							>
-								<Animated.View key={refined ? route.key : String(isFocused)} entering={isFocused && !reduced && !refined ? tabEnter : undefined}>
-									{tabbarIcons[route.name]?.(isFocused)}
-								</Animated.View>
-								{isFocused && indicator && <Animated.View pointerEvents="none" entering={indicator} style={{ position: "absolute", top: 0, height: 2, width: 20, borderRadius: 2, backgroundColor: c.accent }} />}
-								<Text style={[styles.labelText, { color: textColor }]}>
+								<LiveTab name={route.name} color={textColor} selected={isFocused} reduced={reduced} />
+								<Text style={[caption,styles.labelText, { color: textColor }]}>
 									{label}
 								</Text>
-							</Pressable>
+							</DockButton>
 						);
 					})}
 				</View>
@@ -124,33 +108,21 @@ export default function CustomTabs({ state, descriptors, navigation }: BottomTab
 const styles = StyleSheet.create({
 	tabBarShadow: {
 		flexShrink: 0,
-		minHeight: Math.max(64, verticalScale(75)),
-		shadowColor: "#000",
-		shadowOffset: {
-			width: 0,
-			height: 5,
-		},
-		shadowOpacity: 0.1,
-		shadowRadius: 15,
-		elevation: 10,
+		minHeight: 64,
 	},
 	tabBarContainer: {
 		flexDirection: "row",
 		flexGrow: 1,
 		justifyContent: "space-around",
 		alignItems: "center",
-		borderRadius: 37.5,
+		borderRadius: 32, padding: 5,
 		overflow: "hidden",
 	},
 	blurView: {
 		...StyleSheet.absoluteFillObject,
 		zIndex: -1,
 	},
-	androidFallback: {
-		...StyleSheet.absoluteFillObject,
-		zIndex: -1,
 
-	},
 	tabBarItem: {
 		flex: 1,
 		justifyContent: "center",
@@ -160,9 +132,7 @@ const styles = StyleSheet.create({
 	},
 	labelText: {
 		textAlign: "center",
-		fontSize: Math.max(11, scale(10)),
-		fontWeight: "500",
 		marginTop: verticalScale(4),
-		letterSpacing: 0.5,
+		letterSpacing: 0.1,
 	},
 });

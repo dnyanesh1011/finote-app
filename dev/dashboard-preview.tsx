@@ -36,6 +36,6 @@ export function HomeSample({ review = () => Alert.alert("Open the tabs preview t
   return <Dashboard review={review} preview name="Ari" wallets={wallets} transactions={{
     loading: phase === "loading", error: phase === "failed" ? "sample" : null,
     retry: () => setPhase("ready"), data: transactions }}
-      create={type => Alert.alert("Add " + type)} search={retry} edit={edit}
+      create={type => Alert.alert("Add " + type)} edit={edit}
       onLoad={({ elapsedTimeInMs }) => console.info("Fixture list first draw", count, elapsedTimeInMs)} />;
 }

@@ -48,13 +48,14 @@ export function Gallery({ switchUser, uid }: { uid: string; switchUser: () => vo
   switch (route) {
     case "profile": return <Profile user={user} go={go} back={back} logout={async () => { switchUser(); return true; }} />;
     case "edit": return <EditProfile user={user} back={back} save={async value => { rename(value); return true; }} />;
+    case "security": return <Settings securityOnly back={back} />;
     case "settings": return <Settings back={back} />;
     case "search": return <Search uid="demo" get={uid === "demo" ? samplePage : emptyPage} wallets={wallets} edit={example} back={back} />;
     case "rates": return <Exchange back={back} sources={["USD", "INR", "EUR"]} load={sampleQuote} />;
     case "export": return <ExportForm save={uid === "demo" ? demoSave : async () => "No sample data for this account."} back={back} />;
     case "loan":
     case "split": return <Calculator key={route} kind={route} back={back} />;
-    default: return <More user={user} go={go} />;
+    default: return <More user={user} go={go} logout={async()=>{switchUser(); return true;}} />;
   }
 }
 

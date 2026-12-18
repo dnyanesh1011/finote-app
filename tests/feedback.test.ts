@@ -77,8 +77,9 @@ it("validates inline without rounding or echoing password details", () => {
   expect(walletNameError("A".repeat(81))).toBeTruthy();
   expect(walletNameError("Test")).toBe("");
   expect(passwordError("old", "123456", "654321")).toMatch(/match/);
-  expect(passwordError("old", "123", "123")).toMatch(/6/);
-  expect(passwordError("old", "123456", "123456")).toBe("");
+  expect(passwordError("old", "123", "123")).toMatch(/8/);
+  expect(passwordError("old", "123456", "123456")).toBeTruthy();
+  expect(passwordError("old", "Cedar9River", "Cedar9River")).toBe("");
 });
 
 it("requires distance or intentional downward velocity and respects reversal", () => {

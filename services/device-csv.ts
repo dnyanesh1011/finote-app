@@ -20,5 +20,6 @@ export async function saveDeviceCsv(uid: string, range: ReturnType<typeof dateRa
   const uri = await files.createFileAsync(choice.directoryUri, "Finote-" + Date.now(), "text/csv");
   check();
   await files.writeAsStringAsync(uri, csv);
+  check();
   return "Saved " + items.length + " transactions to the selected folder.";
 }

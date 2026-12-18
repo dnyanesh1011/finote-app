@@ -21,7 +21,7 @@ vi.mock("@/services/user-profile", () => ({ ensureUserProfile: async (_, user) =
 vi.mock("firebase/firestore", () => ({
   collection: (_, name) => name, query: (name, ...filters) => ({ name, filters }),
   where: (...args) => args, limit: n => n, orderBy: (...args) => args,
-  onSnapshot(query, next, error) {
+  onSnapshot(query, options, next, error) {
     const stop = vi.fn();
     state.subscriptions.push({ query, next, error, stop });
     return stop;
@@ -117,14 +117,13 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
       params: expect.objectContaining({ id: "fixture-1", type: "expense", amount: "123.45" }),
     }));
     state.push.mockClear();
-    press("Use light theme");
+    expect(text()).not.toContain("Use light theme");
     press("Add income");
     press("Add expense");
-    press("Search transactions");
+    expect(text()).not.toContain("Search transactions");
     expect(state.push.mock.calls.map(call => call[0])).toEqual([
       { pathname: "/(modals)/transaction-modal", params: { type: "income" } },
       { pathname: "/(modals)/transaction-modal", params: { type: "expense" } },
-      "/(modals)/search-modal",
     ]);
     expect(state.subscriptions).toHaveLength(2);
     act(() => activity.error({ code: "unavailable", message: "offline" }));
@@ -151,3 +150,7 @@ it("shares auth, isolates retries, skips unchanged rows and disposes account lis
   }
   expect(state.stop).toHaveBeenCalledOnce();
 });
+
+vi.mock("expo-linear-gradient",()=>({LinearGradient:()=>null}));
+
+vi.mock("@react-navigation/native",()=>({useIsFocused:()=>true}));

@@ -1,28 +1,20 @@
+import { useTabPadding } from "./ui/tab-clearance";
+import { glass, space, radius } from "./ui/tokens";
 import React, { useCallback, useMemo, useState } from "react";
 import { AccessibilityInfo, findNodeHandle, Keyboard, Pressable, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
-import { Moon, Sun } from "phosphor-react-native";
 import Animated from "react-native-reanimated";
 import { Row } from "./dashboard";
-import { IconButton } from "./ui/controls";
 import { SheetDismiss, BottomSheet, Header, EmptyState, ErrorState, Skeleton } from "./ui/surfaces";
 import { Label, useColors } from "./ui/theme";
-import { Scheme, space, radius } from "./ui/tokens";
 import { usePressFeedback } from "./ui/motion";
 import { Activity, ActivityRow, activityRows } from "@/utils/dashboard";
 import type { Feed } from "@/utils/analytics";
 
-export function Title({ title, scheme, change }: {
-  title: string; scheme: Scheme; change: (mode: Scheme) => void;
-}) {
-  const next = scheme === "dark" ? "light" : "dark";
-  const Icon = next === "light" ? Sun : Moon;
-  return <Header title={title} action={<IconButton label={"Use " + next + " theme"}
-    icon={<Icon color={useColors().accent} />} onPress={() => change(next)} />} />;
-}
+export const Title = Header;
 
-export function Tile({ trigger, label, onPress, selected, children }: React.PropsWithChildren<{
-  trigger?: React.RefObject<View | null>; label: string; selected?: boolean; onPress: () => void;
+export function Tile({ row, trigger, label, onPress, selected, children }: React.PropsWithChildren<{
+  row?:boolean; trigger?: React.RefObject<View | null>; label: string; selected?: boolean; onPress: () => void;
 }>) {
   const c = useColors();
   const feedback = usePressFeedback();
@@ -31,8 +23,8 @@ export function Tile({ trigger, label, onPress, selected, children }: React.Prop
       onPressIn={() => feedback.press(true)} onPressOut={() => feedback.press(false)}
       onPress={() => { feedback.tick(); onPress(); }}
       style={({ pressed }) => ({ minHeight: 48, padding: space.md, gap: space.sm,
-        borderRadius: radius.md, backgroundColor: selected || pressed ? c.raised : c.surface,
-        borderColor: selected ? c.accent : "transparent", borderWidth: 1 })}>
+        ...glass(c, selected ? "selection" : pressed ? "control" : "panel"), borderRadius: row && !c.previous ? 0 : radius.md,
+        ...(row && !c.previous ? {borderBottomWidth:1,borderBottomColor:c.outline+"32",paddingVertical:space.sm,justifyContent:"center" as const} : {}) })}>
       {children}
     </Pressable>
   </Animated.View>;
@@ -51,10 +43,11 @@ const key = (item: ActivityRow) => item.id;
 export function Ledger({ items, header, edit, empty }: {
   items: Activity[]; header: React.ReactElement; edit: (item: ActivityRow) => void; empty: boolean;
 }) {
+  const clearance=useTabPadding();
   const rows = useMemo(() => activityRows(items), [items]);
   const render = useCallback(({ item }: { item: ActivityRow }) => <Row {...item} edit={edit} />, [edit]);
-  return <FlashList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" data={rows} keyExtractor={key} renderItem={render}
-    contentContainerStyle={inset} ListHeaderComponent={header}
+  return <FlashList showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" data={rows} keyExtractor={key} renderItem={render}
+    contentContainerStyle={{...inset,...clearance}} ListHeaderComponent={header}
     ListEmptyComponent={empty ? <EmptyState title="No transactions" hint="No activity matches this view." /> : null} />;
 }
 
@@ -86,11 +79,11 @@ export function Picker({ label, value, options, onChange }: {
   }, [open]);
   const name = options.find(option => option.id === value)?.name ?? "Choose";
   return <>
-    <Tile trigger={trigger} label={label + ", " + name + ", change"} onPress={() => { Keyboard.dismiss(); setOpen(true); }}>
+    <Tile row trigger={trigger} label={label + ", " + name + ", change"} onPress={() => { Keyboard.dismiss(); setOpen(true); }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Label tone="muted" variant="caption">{label}</Label>
         <Label variant="label" style={{ flex: 1 }}>{name}</Label>
-        <Label tone="accent" variant="label">Change</Label>
+        <Label tone="accent" variant="label">{"\u203a"}</Label>
       </View>
     </Tile>
     {open && <BottomSheet visible title={label} onClose={() => setOpen(false)}>

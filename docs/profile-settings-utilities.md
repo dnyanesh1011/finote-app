@@ -1,5 +1,21 @@
 # Profile, Settings and Utilities · Phase 2D
 
+Phase 2F.4 closed locally. See [final R5 acceptance and outstanding gates](phase-2f4-r5-motion.md) for the current decision. Earlier acceptance and authorization notes below are historical. Production NO-GO.
+
+## Phase 2F.4-R3
+
+More retains direct profile access and uses shared Settings security and privacy sections. Sign out uses the same confirmation and provider acknowledgement as Profile. Tools controls the optional feedback examples. PIN is unavailable. See [R3 findings](phase-2f4-r3-auth-navigation.md).
+
+## Phase 2F.4-R | Historical remediation record
+
+Settings now groups Appearance, Security, Privacy, Preferences and Support. Theme is edited only here. Strong biometric lock is per account and device. Get Help searches bundled articles offline. See [credential and device boundaries](authentication-security-architecture.md). Follow [remediation and physical checklist](phase-2f4-remediation.md).
+
+## Phase 2F.4 | Current behavior
+
+The [account implementation and verification record](phase-2f4-profile-account-security.md) supersedes earlier profile behavior below. Profile and More use local initials only. Registered email, current verification status and password linkage derive from Auth. Retry failed name loading on Profile. Save a validated name in the owner profile transaction. Changes to email and private photos remain unavailable. Sign-out requires confirmation. Password updates require reauthentication. Use signed-out Forgot password for recovery.
+
+Settings distinguishes the account-specific financial mask from shared device settings. Export transactions identifies the signed-in account, describes the unencrypted local CSV and requires a private Android folder. No account backup or deletion. No changes to financial calculations or currency trust.
+
 ## Checkpoint and review
 
 The 31 reviewed Phase 2C paths were committed locally as 7f78d19 on daedcd7. The staged tree matched the committed tree, and the worktree was clean afterward. No credentials, environment files, financial exports, backups, inventories or generated bundles were included. No push. Phase 2D is uncommitted.

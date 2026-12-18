@@ -1,5 +1,23 @@
 # Finote motion design system
 
+## Phase 2F.4 closed locally | Production NO-GO
+
+Read the [final acceptance and release gates](phase-2f4-r5-motion.md). Glide is the default root-tab motion with 245ms opaque directional travel. Keep the persistent capsule, live icons, retained Statistics and Performance v2 modal gestures. Standard Expo Go acceptance passed 7/7, with Excellent smoothness and the previous freezing sensation reported completely eliminated. The cause remains unconfirmed. Minified physical comparison, signed Android verification and native measurements remain open. PIN stays deferred. Wait for explicit Phase 2F.5 authorization.
+
+Earlier phase notes below describe their original scope and approval state.
+
+## Phase 2F.4-R4 | Accepted before R5
+
+Read [R4 findings and phone checklist](phase-2f4-r4-visual-hierarchy.md). R3 passed 14/14 executable checks with PIN deferred. Keep opaque signed tab travel, one measured selection, semantic Inter roles, grouped Settings, lab-only diagnostics and the persistent feedback host. Preserve Performance v2. No checkpoint or Phase 2F.5. Production NO-GO.
+
+## Phase 2F.4-R3
+
+R4 supersedes the R3 20% shift and scene alpha. Use full viewport travel with navigator-owned signed progress, opaque surfaces and 260 ms cubic deceleration. The persistent dock uses one measured horizontal selector spring and selection-driven Reanimated icon parts. Reduced motion and cover snap to destination. Preserve all Performance v2 modal thresholds, input and exit ownership. Feedback examples can be exposed from LOCAL LAB > Tools. See [R3 findings](phase-2f4-r3-auth-navigation.md).
+
+## Phase 2F.4-R | Open
+
+Preserve Performance v2, the 28 dp to midpoint start region, 16 dp activation, 10 dp failure, one pointer, 45% completion, 130 ms cancellation, 8% parallax and existing velocity policy. Glass adds no animated blur or list-row effects. Repeat phone checks with diagnostics off. Follow [remediation and physical checklist](phase-2f4-remediation.md).
+
 ## Purpose and reference
 
 Motion should explain where a screen came from, what the user controls, which elements belong together and how a state changed. Show progress, acknowledgement and failure distinctly. Prefer an immediate response over decoration. Never delay an available action to finish a flourish.
@@ -26,7 +44,7 @@ Reject positional snaps, blank frames, background flashes, duplicate actions and
 
 ## Phase 2F.2 accepted functional baseline
 
-feedbackMotion in components/ui/tokens.ts defines 210 ms dialog entry, 290 ms sheet entry, 190 ms toast entry, 150 ms short exit and a 3.4 second toast lifetime. The sheet handle follows vertical travel directly and projects velocity for release. Interrupted drags return through a clamped spring. Reduced motion skips these transitions and retains labeled actions. Button press scale is 0.97. Sheet tracking uses shared values directly with controlled spring cancellation. These settings describe the implementation. Their optimality is unproven. [Physical evidence](phase-2f2-feedback-system.md) is limited to the recorded cases. No change to 2F.1 navigation thresholds.
+feedbackMotion in components/ui/tokens.ts defines 210 ms dialog entry, 290 ms sheet entry, 220 ms toast entry, 175 ms toast exit, 150 ms modal exit and a 3.4 second toast lifetime. The sheet handle follows vertical travel directly and projects velocity for release. Interrupted drags return through a clamped spring. Reduced motion skips these transitions and retains labeled actions. Button press scale is 0.97. Sheet tracking uses shared values directly with controlled spring cancellation. These settings describe the implementation. Their optimality is unproven. [Physical evidence](phase-2f2-feedback-system.md) is limited to the recorded cases. No change to 2F.1 navigation thresholds.
 
 Developer-reported OnePlus 15R acceptance in Expo Go over LAN using the unified synthetic lab passed 18/18. Overall animation smoothness **Average**, bottom-sheet gestures **Good**, dialog and toast animations **Average**. Earlier Phase 2F.1 navigation smoothness was **Good**. Functional correctness, financial safety and feedback architecture are accepted locally. Premium motion quality remains unfinished. The subjective target is **Excellent**.
 
@@ -96,10 +114,14 @@ Future phases require separate authorization. Production remains NO-GO.
 
 ## Phase 2F.3 accepted motion calibration
 
-[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO. The audit and physical protocol are linked above. Keep useMotionPolicy as the preference boundary. System restrictions win. Reuse utils/motion-profile.ts for curves and components/ui/motion.ts for UI builders. Keep discrete user actions on JS and continuous position updates on the UI thread. Never use a visual exit as authorization for a write.
+[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated motion regression fixes. Production NO-GO. The audit and physical protocol are linked above. Keep useMotionPolicy as the preference boundary. System restrictions win. Reuse utils/motion-profile.ts for curves and components/ui/motion.ts for UI builders. Keep discrete user actions on JS and continuous position updates on the UI thread. Never use a visual exit as authorization for a write.
 
 Historical Refined v1 comparison only. This profile used bounded cubic settling on clean releases. For distance d, extent w, positive speed v and base milliseconds b, use the smaller of b sqrt(d/w) and 3000d/v, omitting the speed cap at rest. Initial normalized slope is v times duration divided by 1000d, bounded to 0-3. Terminal speed is zero. Preserve direct tracking and allow interruption. Keep financial data, contrast and hit targets stable during selection changes.
 
 ### Gesture comparison
 
 Performance v2 selectively restores original navigation and sheet timing, retains interrupted travel and avoids a toast replacement dip. V2 was promoted following phone acceptance. Preserve its timing. Compare equal-duration callback windows against the observed median with identical data, phone settings and actions. Evaluate perceived quality again with sampling off.
+
+## Profile and account security
+
+Phase 2F.4 reuses Performance v2, existing panel bounds and draft exit guard without changes to timing or gesture policy. Keep the previous eight Excellent motion ratings separate from the expanded gesture rating Good. Check name and password drafts, keyboard dismissal, sign-out confirmation, secure field selection and reduced-motion Back with the [account checklist](phase-2f4-profile-account-security.md). No new physical rating yet.

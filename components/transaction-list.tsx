@@ -54,7 +54,7 @@ export const TransactionList = ({
         </Typo>
       )}
       <View style={styles.list}>
-        <FlashList
+        <FlashList showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
           data={data}
           renderItem={({ item, index }) => (
             <TransactionItem

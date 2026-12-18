@@ -7,6 +7,6 @@ import { go } from "@/utils/account-routes";
 const Extra = localTools()?.Entry;
 
 export default function MoreRoute() {
-  const { user } = useAuth();
-  return user?.uid ? <More extra={Extra ? <Extra /> : null} key={user.uid} user={user} go={go} /> : null;
+  const { user,logout } = useAuth();
+  return user?.uid ? <More logout={async()=>(await logout()).success} extra={Extra ? <Extra /> : null} key={user.uid} user={user} go={go} /> : null;
 }

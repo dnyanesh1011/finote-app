@@ -34,3 +34,5 @@ vi.mock("react-native-svg", () => {
   const Shape = ({ children }) => h("span", {}, children);
   return { default: Shape, Circle: Shape, G: Shape, Line: Shape, Polyline: props => h("span", { "data-points": props.points }), Rect: props => h("span", { "data-height": props.height }), Text: Shape };
 });
+
+vi.mock("expo-linear-gradient",()=>({LinearGradient:()=>null}));

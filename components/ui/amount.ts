@@ -26,3 +26,14 @@ export function balanceType(text: string, available: number, fontScale: number) 
   const fontSize = Math.max(20, Math.min(36, Math.floor(width / (0.64 * columns * scale))));
   return { fontSize, lineHeight: Math.ceil(fontSize * 1.32), letterSpacing: -0.35 };
 }
+
+export function walletLabel(name:string, code:string, balance?:string) {
+  const identified=name.trim().split(/\s+/).at(-1)===code;
+  const suffix=balance && identified && balance.startsWith(code+" ") ? balance.slice(code.length+1) : balance;
+  return name + (suffix ? " / "+suffix : identified ? "" : " / "+code);
+}
+
+export function scopedAmount(text:string, code:string) {
+  if (code!=="INR" && code!=="EUR" && code!=="GBP") return text;
+  return text.replace(code+" ",code==="INR" ? "\u20b9" : code==="EUR" ? "\u20ac" : "\u00a3");
+}

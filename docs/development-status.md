@@ -1,8 +1,56 @@
-# Finote handover · 2026-12-17
+# Finote handover | 2026-12-18
+
+## Phase 2F.4 closed locally | Production NO-GO
+
+Read the [final acceptance and release gates](phase-2f4-r5-motion.md). Glide is the default root-tab motion with 245ms opaque directional travel. Keep the persistent capsule, live icons, retained Statistics and Performance v2 modal gestures. Standard Expo Go acceptance passed 7/7, with Excellent smoothness and the previous freezing sensation reported completely eliminated. The cause remains unconfirmed. Minified physical comparison, signed Android verification and native measurements remain open. PIN stays deferred. Wait for explicit Phase 2F.5 authorization.
+
+After Glide promotion the isolated demo-finote suite passed 301/301 across 38 files. This includes financial operations 56, migration planner 13, wallet reconciliation 10, account session 19, device security 3, security remediation 8, navigation 22, tabs 13, motion comparison 7 and benchmark 9. Seven isolated lab scenarios passed. TypeScript, strict ESLint, Expo dependencies and Doctor 18/18 passed. Android Hermes marker checks found 72/72 in development and 0/72 in production. The minified synthetic bundle passed 20/20 marker checks.
+
+Earlier phase notes below describe their original scope and approval state.
+
+## Phase 2F.4-R4 | Accepted before R5
+
+Read [R4 findings and phone checklist](phase-2f4-r4-visual-hierarchy.md). R3 passed 14/14 executable checks with PIN deferred. Keep opaque signed tab travel, one measured selection, semantic Inter roles, grouped Settings, lab-only diagnostics and the persistent feedback host. Preserve Performance v2. No checkpoint or Phase 2F.5. Production NO-GO.
+
+Isolated demo-finote regression 293/293 across 38 files. Seven synthetic lab scenarios passed on separate ports. TypeScript, strict ESLint, Expo compatibility and Doctor 18/18 passed. Android development JS 14,043,207 bytes with 66/66 synthetic markers. Production Hermes 13,219,366 bytes with 0/66. Minified lab benchmark 14/14 markers. Git tracked, index and untracked whitespace validation passed. Nothing staged.
+
+## Phase 2F.4-R3 | Physical acceptance complete
+
+Read [R3 design decisions, measurements and phone checklist](phase-2f4-r3-auth-navigation.md). Developer accepted Phase 2F.4-R2 16/16 with eight Good ratings. R3 implements automatic strong biometric verification, explicit online password fallback, grouped More, measured animated dock and signed root-tab transitions. Statistics now retains the active account report across tab visits. No PIN entry, storage or recovery path is available in Expo Go. The trusted verifier and persistent throttling requirements remain unmet.
+
+The full isolated demo-finote emulator run passed 289/289 in 38 files, zero skipped. Includes financial operations 56, migration planner 13, wallet reconciliation 10, account and security, navigation, charts, feedback, accessibility, performance and isolation tests. Synthetic demo-finote-lab integration passed all seven scenarios on separate loopback ports. The CLI reported another instance of that demo project. No existing lab was stopped. TypeScript and strict ESLint passed. Expo dependency compatibility passed and Doctor passed 18/18. Android dev JS 14,040,208 bytes, production Hermes 13,216,905 bytes. Verified 66/66 synthetic markers in development and 0/66 in production, including the new diagnostics visibility controls. Minified synthetic benchmark passed 14/14 marker checks. Git tracked, index and untracked whitespace checks passed. No files staged. These results exclude physical authentication, live gestures, displayed FPS and signed-build enforcement.
+
+Continue only with OnePlus 15R developer acceptance on private LAN. Use pnpm.cmd lab, then pnpm.cmd lab:benchmark separately. LOCAL LAB > Tools > Show feedback examples in More enables optional diagnostics. Production NO-GO. Preserve all changes on main 6c1c416 and await separate approval for any checkpoint or Phase 2F.5.
+
+## Historical Phase 2F.4-R2 verification
+
+Read [R2 investigation and physical checklist](phase-2f4-r2-material-privacy-refinement.md). The developer reported 12/13 on Phase 2F.4-R. P5 passed as R1. R9 failed while the app indicated capture was allowed. Protection activation and native behavior remain unverified. Use pnpm.cmd lab for the three separate privacy checks, then pnpm.cmd lab:benchmark for the controlled material comparison. Require the LOCAL LAB banner on private LAN. No personal accounts.
+
+Full isolated demo-finote regression passed 282/282 across 37 files, including 56 financial, 13 migration planner and 10 reconciliation cases plus account, recovery policy, navigation, feedback, presentation, comparison, benchmark and isolation coverage. Synthetic Auth and Firestore lab integration passed all seven scenarios on separate loopback ports. TypeScript and strict ESLint passed with zero errors and warnings. Expo compatibility passed and Doctor passed 18/18. Android development JS and production Hermes exports passed. Verified 64/64 synthetic markers in development and 0/64 in production, including six new diagnostics and material controls. The minified synthetic benchmark bundle contained all 12 checked markers. Git worktree, index and untracked whitespace checks passed. No staged files. No new dependencies in R2.
+
+Uncommitted on main 6c1c416. Preserve the full worktree. Wait for explicit acceptance and separate checkpoint authorization. No Phase 2F.5. Production NO-GO.
+
+## Historical Phase 2F.4-R implementation
+
+Read [remediation and exact phone checklist](phase-2f4-remediation.md), [authentication and privacy](authentication-security-architecture.md), [materials](glass-design-system.md) and [transaction comparison](transaction-experience.md). Original physical checks 9/10. P5 reported an unresponsive Change password button. No confirmed physical cause. Renderer and isolated Auth checks pass. A generated recovery link alone demonstrates neither delivery nor recovery. Keep all credentials and temporary actions out of reports.
+
+Local verification on main 6c1c416, 2026-12-18. The full isolated demo-finote Firestore run passed 277/277 across 37 files, up from 262 across 35. Includes 56 financial operations, 13 migration planner, 10 reconciliation, 19 account session, 15 account UI, 4 account export, 7 security remediation and 1 device gate. Also includes navigation, feedback, motion presentation and comparison, benchmark sampling and isolation. Earlier 275/275 run preceded two final regression additions. No skipped cases in the final run.
+
+Unified Auth and Firestore lab integration passed all seven scenarios on separate loopback ports. Real recovery request, code generation, completion, invalid and consumed actions, password replacement and explicit re-login exercised only on emulator identities. Expiry injected. TypeScript and strict ESLint passed, Expo dependency check passed and Doctor passed 18/18. Existing Firebase compatibility peer warning for AsyncStorage remains for release review. Expo SDK unchanged. Only new modules are expo-local-authentication 17.0.9 and expo-screen-capture 8.0.10.
+
+Android dev JS 14,006,612 bytes and production Hermes 13,188,597 bytes exported locally with dotenv disabled. Verified 37 lab and preview, 5 benchmark, 7 motion and 9 feedback and privacy markers. Development 58/58, production 0/58. Positive live-path controls present. Minified synthetic benchmark passed all six controls. No device or FPS measurement. Git worktree and index whitespace checks and individual untracked checks passed. 53 tracked changes, 23 untracked files including the supplied skill and prior work. Index empty. Financial services for transactions and wallet operations, monetary utilities, rules, indexes, navigation policy and navigation layer unchanged.
+
+Continue with OnePlus 15R synthetic acceptance only. Restart pnpm.cmd lab for redaction and use pnpm.cmd lab:benchmark separately on a private LAN for subjective checks. Record P5 first. No further checkpoint, push, deployment, real records or Phase 2F.5 without authorization. Production NO-GO pending phone and signed-build privacy checks, trusted policy and history, invite enforcement, native OAuth and all pre-existing production gates.
+
+## Historical Phase 2F.4 baseline
+
+[Profile, account security and privacy](phase-2f4-profile-account-security.md) started on main 6c1c416. Confirmed 262/262 tests across 35 files including the 235 baseline, 7/7 synthetic scenarios, clean types and strict lint, compatible Expo dependencies and Doctor 18/18. Development JS, production Hermes and minified synthetic Android bundles passed. 55/55 development markers and zero in production. No changes to financial operations, motion policy, rules, indexes or dependencies.
+
+Next run the linked OnePlus checklist using pnpm.cmd lab:benchmark with diagnostics off. Keep changes uncommitted until physical acceptance and explicit checkpoint approval. Do not start Phase 2F.5. Production NO-GO.
 
 ## Phase 2F.3 and 2F.3-R | CLOSED at verified local checkpoint
 
-[Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO. Verification passed 235/235 across 33 files including the 224 baseline. Lab 7/7, types, strict lint, dependencies, Doctor 18/18, minified synthetic bundle, both Android exports, 0/55 development markers in production and Git checks passed. See the linked final gesture section for the latest checks and continuation. Use pnpm.cmd lab:benchmark with diagnostics off. Do not repeat accepted checks or recalibrate motion. The developer authorized this local checkpoint only. The checkpoint is the direct child of ee2f473 on main with subject `feat(ui): refine premium motion, visual hierarchy and financial presentation`. Next is Phase 2F.4 Profile and account security, awaiting explicit authorization.
+[Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated motion regression fixes. Production NO-GO. Verification passed 235/235 across 33 files including the 224 baseline. Lab 7/7, types, strict lint, dependencies, Doctor 18/18, minified synthetic bundle, both Android exports, 0/55 development markers in production and Git checks passed. See the linked final gesture section for the latest checks and continuation. Use pnpm.cmd lab:benchmark with diagnostics off. Do not repeat accepted checks or recalibrate motion. The developer authorized this local checkpoint only. The checkpoint is the direct child of ee2f473 on main with subject `feat(ui): refine premium motion, visual hierarchy and financial presentation`. The account phase follows under separate authorization.
 
 ## Phase 2F.3 | Initial implementation
 

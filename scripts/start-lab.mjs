@@ -19,7 +19,7 @@ Object.assign(env, {
 delete env.FINOTE_BENCHMARK;
 if (!check && process.argv.includes("--benchmark")) env.FINOTE_BENCHMARK = "metro";
 const cli = join(dirname(require.resolve("firebase-tools")), "bin/firebase.js");
-const child = spawn(process.execPath, [cli, "emulators:exec", "--only", "auth,firestore",
+const child = spawn(process.execPath, ["--require", "./scripts/redact-emulator.cjs", cli, "emulators:exec", "--only", "auth,firestore",
   "--project", "demo-finote-lab", "node scripts/serve-lab.mjs" + (check ? " --check" : "")],
 { env, stdio: "inherit" });
 child.on("exit", code => { process.exitCode = code ?? 1; });

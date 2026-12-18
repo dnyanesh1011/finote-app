@@ -1,3 +1,4 @@
+import { glass, chartColors, radius, space, themes } from "./ui/tokens";
 import React, { memo, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
@@ -12,17 +13,16 @@ import { Money } from "./ui/finance";
 import { useSelection } from "./ui/motion";
 import { Reveal } from "./ui/surfaces";
 import { Label, useColors, useLayout } from "./ui/theme";
-import { chartColors, radius, space, themes } from "./ui/tokens";
 
 function Panel({ children }: React.PropsWithChildren) {
   const c = useColors();
-  return <View style={{ backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md }}>
+  return <View style={{ ...glass(c), borderRadius: radius.lg, padding: c.previous ? space.lg : space.md, gap: c.previous ? space.md : space.sm }}>
     {children}
   </View>;
 }
 
 function Dot({ color }: { color: string }) {
-  return <View style={{ backgroundColor: color, width: 9, height: 9, borderRadius: radius.pill }} />;
+  return <View style={{ backgroundColor: color, width: 14, height: 7, borderRadius: radius.pill }} />;
 }
 
 type Props = { result: ReportData; items: Activity[]; currency: string; period: ReportingPeriod };
@@ -31,11 +31,14 @@ export const AnalyticsPanels = memo(function AnalyticsPanels(props: Props) {
   const { hidden } = useVisibility();
   const { stacked } = useLayout();
   const { result, currency } = props;
+  const c=useColors();
   if (hidden) return <Panel><Label>Financial amounts and charts are hidden in Settings.</Label></Panel>;
   return <Reveal style={{ gap: space.md }}>
-    <Panel>
-      <Label tone="muted" variant="label">Net cash flow</Label>
-      <Money large minor={result.net} currency={currency} />
+    <View style={c.previous ? {...glass(c),padding:space.lg,gap:space.md} : {gap:space.sm,padding:space.sm}}>
+      <View style={{flexDirection:"row",alignItems:"center",gap:space.sm,flexWrap:"wrap",justifyContent:"space-between"}}>
+        <Label tone="muted" variant="label">Net cash flow</Label>
+        <Money large compact={!c.previous} minor={result.net} currency={currency} />
+      </View>
       <View style={{ flexDirection: stacked ? "column" : "row", flexWrap: "wrap", gap: space.md }}>
         {(["income", "expense"] as const).map(direction =>
           <View key={direction} style={{ flexGrow: 1, flexShrink: 1, gap: space.xs }}>
@@ -43,7 +46,7 @@ export const AnalyticsPanels = memo(function AnalyticsPanels(props: Props) {
             <Money direction={direction} currency={currency} minor={result[direction]} />
           </View>)}
       </View>
-    </Panel>
+    </View>
     <Timeline {...props} />
     <Breakdown result={result} currency={currency} />
     <Savings result={result} />

@@ -19,8 +19,9 @@ export async function page(uid: string, cursor?: QueryDocumentSnapshot, range?: 
 
 export async function saveExport(uid: string, from: string, through: string, active: () => boolean) {
   const range = dateRange(from, through);
+  const owner = auth.currentUser;
   const check = () => {
-    if (!active() || !uid || auth.currentUser?.uid !== uid) throw new Error("Session changed.");
+    if (!active() || !uid || owner?.uid !== uid || auth.currentUser !== owner) throw new Error("Session changed.");
   };
   return saveDeviceCsv(uid, range, check, async () => {
     const items: Activity[] = [];

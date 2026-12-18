@@ -1,3 +1,4 @@
+import { useDraftExit } from "@/hooks/use-draft-exit";
 import { useFeedback } from "@/hooks/use-feedback";
 import { Reveal } from "./ui/surfaces";
 import React, { useEffect, useRef, useState } from "react";
@@ -76,7 +77,8 @@ export function Calculator({ kind, back }: Back & { kind: "loan" | "split" }) {
   </Page>;
 }
 
-export function ExportForm({ back, save, preview }: Back & {
+export function ExportForm({ back, save, preview, email }: Back & {
+  email?: string | null;
   save: (from: string, through: string, active: () => boolean) => Promise<string>; preview?: boolean;
 }) {
   const today = utcDateKey(new Date());
@@ -87,8 +89,9 @@ export function ExportForm({ back, save, preview }: Back & {
   const active = useRef(true);
   const locked = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const exit = useDraftExit(false);
   async function run() {
-    if (!active.current || locked.current) return;
+    if (!active.current || locked.current || !exit.begin()) return;
     locked.current = true;
     loading(true);
     set("");
@@ -99,7 +102,7 @@ export function ExportForm({ back, save, preview }: Back & {
       if (active.current) set("Export failed. Check connectivity and storage, then retry. Discard any incomplete file.");
     } finally {
       locked.current = false;
-      if (active.current) loading(false);
+      if (active.current) { exit.retry(); loading(false); }
     }
   }
   const feedback = useFeedback();
@@ -112,10 +115,12 @@ export function ExportForm({ back, save, preview }: Back & {
     });
   }
   return <Page title="Export transactions" back={back}>
+    <Label variant="label">{email ? "Account / " + email : "Current signed-in account"}</Label>
+    <Label tone="muted">This CSV is not a complete account backup. You choose a private folder on this Android device. Finote does not upload this file.</Label>
     <Label>CSV · Inclusive UTC dates</Label>
     <Label tone="muted">Your dated transactions only. Excludes wallet balances, images and receipts. Up to 10,000 rows per file.</Label>
-    <Field editable={!busy} label="From · YYYY-MM-DD" value={from} onChangeText={start} />
-    <Field editable={!busy} label="Through · YYYY-MM-DD" value={through} onChangeText={end} />
+    <Field editable={!busy} label="From · YYYY-MM-DD" value={from} onChangeText={text => { set(""); start(text); }} />
+    <Field editable={!busy} label="Through · YYYY-MM-DD" value={through} onChangeText={text => { set(""); end(text); }} />
     <View style={{ gap: space.sm }}>
       <Label variant="caption" tone="muted">Avoid edits during export. Import amounts and IDs as text for full precision. The file is unencrypted.</Label>
       {busy && <Label accessibilityLiveRegion="polite">Preparing export...</Label>}

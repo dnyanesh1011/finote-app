@@ -11,12 +11,14 @@ type UserIdentity = {
 export const ensureUserProfile = async (
   db: Firestore,
   identity: UserIdentity,
-  initialName?: string
+  initialName?: string,
+  active: () => boolean = () => true
 ): Promise<NonNullable<UserType>> => {
   if (!identity.uid) throw new Error("Authenticated user ID is required.");
   const profileRef = doc(db, "users", identity.uid);
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(profileRef);
+    if (!active()) throw new Error("Session changed.");
     if (!snapshot.exists()) {
       const profile = {
         uid: identity.uid,

@@ -5,7 +5,7 @@ import { groupTransactionsByPeriod } from "./transaction-statistics";
 import { getUtcReportingRange, ReportingPeriod, utcDateKey } from "./reporting-date";
 
 export type Wallet = WalletType & { id: string };
-export type Feed<T> = { data: T[]; loading: boolean; error: string | null; retry: () => void };
+export type Feed<T> = { cached?:boolean; disconnected?:boolean; data: T[]; loading: boolean; error: string | null; retry: () => void };
 
 export function walletCurrency(wallet: WalletType) {
   const code = wallet.currencyCode;

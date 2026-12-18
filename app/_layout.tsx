@@ -1,3 +1,4 @@
+import { DeviceSecurity } from "@/components/device-security";
 import { FeedbackRoot } from "@/components/ui/feedback";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NavigationLayer, RevealProvider } from "@/components/navigation-layer";
@@ -18,6 +19,7 @@ import "./global.css";
 
 const lab = localTools();
 const Comparison = lab?.Comparison ?? React.Fragment;
+const Security = lab?.LabSecurity ?? DeviceSecurity;
 const Shell = lab?.Shell ?? React.Fragment;
 const storage = lab?.storage ?? AsyncStorage;
 
@@ -26,7 +28,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   return <GestureHandlerRootView style={{ flex: 1 }}><PreferencesProvider storage={storage}>
     <PreferenceRoot>
-      <AuthProvider><Comparison><FeedbackRoot><Shell><Routes /></Shell></FeedbackRoot></Comparison></AuthProvider>
+      <AuthProvider><Security storage={storage}><Comparison><FeedbackRoot><Shell><Routes /></Shell></FeedbackRoot></Comparison></Security></AuthProvider>
     </PreferenceRoot>
   </PreferencesProvider></GestureHandlerRootView>;
 }

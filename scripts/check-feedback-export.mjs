@@ -3,9 +3,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 
-const samples = ["Feedback examples", "Sample sheet", "Sample destructive dialog",
+const samples = ["Show feedback examples in More", "Hide feedback examples in More", "Security diagnostics", "Screen capture protection", "Manual results for this request only", "Material comparison", "Use previous materials", "Use refined materials", "Capture allowed for local review.", "Allow synthetic screenshots", "Test capture restrictions", "Feedback examples", "Sample sheet", "Sample destructive dialog",
   "Simulate pending response", "One sample notice", "Synthetic feedback only."];
-const diagnostics = ["Measure 8 seconds", "Sampling UI callbacks", "Use performance v2", "Next scenario /", "JS 50 ms timer max gap"];
+const diagnostics = ["Tab motion laboratory","R4 Accepted","R5 A / Glide","R5 B / Inset","Capsule interruptions / starts","Feed starts / stops","Measure 8 seconds", "Sampling UI callbacks", "Use performance v2", "Next scenario /", "JS 50 ms timer max gap"];
 const motionSamples = ["Motion comparison /", "Use original motion", "Use refined motion",
   "Replace motion notice", "Motion sample loading", "Motion sample empty", "Synthetic maximum"];
 for (const variant of ["dev", "prod"]) {

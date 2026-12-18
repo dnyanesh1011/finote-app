@@ -11,8 +11,8 @@ export function WalletProvider({ children }: React.PropsWithChildren) {
   const uid = useAuth().user?.uid;
   const constraints = useMemo(() => uid
     ? [where("uid", "==", uid), orderBy("created", "desc")] : [], [uid]);
-  const { data, loading, error, retry } = useFirestoreData<WalletType>("wallets", constraints, !!uid);
-  const value = useMemo(() => ({ data, loading, error, retry }), [data, loading, error, retry]);
+  const { data, loading, error, retry, cached, disconnected } = useFirestoreData<WalletType>("wallets", constraints, !!uid,true);
+  const value = useMemo(() => ({ data, loading, error, retry, cached, disconnected }), [data, loading, error, retry, cached, disconnected]);
   return <Feed.Provider value={value}>{children}</Feed.Provider>;
 }
 

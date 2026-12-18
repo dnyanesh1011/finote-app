@@ -12,6 +12,7 @@ vi.mock("@/context/auth-context", () => ({ useAuth: () => ({ user: { uid: env.ui
 vi.mock("@/components/ui/theme", () => ({ Label: "Label", useColors: () => ({}) }));
 vi.mock("@/components/ui/controls", () => ({ Button: "Button" }));
 vi.mock("@/components/ui/motion", () => ({ useMotionPolicy: () => ({ reduced: env.reduced }) }));
+vi.mock("phosphor-react-native",()=>({CheckCircle:"SuccessIcon",Info:"InfoIcon"}));
 vi.mock("react-native", () => ({
   AccessibilityInfo: { announceForAccessibility: env.announce, setAccessibilityFocus: env.focus },
   Keyboard: { dismiss: vi.fn() }, KeyboardAvoidingView: "Keyboard", Platform: { OS: "android" },
@@ -127,4 +128,19 @@ it("uses original proportional sheet dismissal in v2 after a half-height drag", 
   env.pan.onEnd({ translationY: 350, velocityY: 400 }, true);
   expect(env.duration).toBe(145);
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("retains the capsule and renews expiry when status changes",async()=>{
+  await act(async()=>api.notify("Saved"));
+  const capsule=tree.root.findByType("Animated");
+  expect(tree.root.findByType("SuccessIcon")).toBeTruthy();
+  expect(env.duration).toBe(220);
+  await act(async()=>vi.advanceTimersByTime(3000));
+  await act(async()=>api.notify("Offline","info"));
+  await act(async()=>vi.advanceTimersByTime(500));
+  expect(tree.root.findByType("Animated")).toBe(capsule);
+  expect(tree.root.findByType("InfoIcon")).toBeTruthy();
+  await act(async()=>vi.advanceTimersByTime(2900));
+  expect(env.duration).toBe(175);
+  expect(tree.root.findAllByType("Animated")).toHaveLength(0);
 });

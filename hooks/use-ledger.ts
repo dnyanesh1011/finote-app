@@ -35,6 +35,6 @@ export function useReportFeed(uid: string, period: ReportingPeriod) {
     ...(start === null ? [] : [where("date", ">=", Timestamp.fromMillis(start))]),
     where("date", "<", Timestamp.fromMillis(end)), orderBy("date", "desc"),
   ] : [], [uid, start, end]);
-  const feed = useFirestoreData<TransactionType>("transactions", constraints, !!uid);
+  const feed = useFirestoreData<TransactionType>("transactions", constraints, !!uid,true);
   return { feed, now };
 }

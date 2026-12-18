@@ -1,3 +1,10 @@
+import { BenchmarkControls, TravelControls } from "./motion-benchmark";
+import { RestoreGestureTiming } from "@/utils/motion-profile";
+import { SecurityPanel } from "./security-panel";
+import { previousMaterial } from "./previous-material";
+import { Covered } from "@/context/device-lock";
+import { allowScreenCaptureAsync } from "expo-screen-capture";
+import { DeviceSecurity } from "@/components/device-security";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,7 +14,7 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/controls";
-import { Label, useColors } from "@/components/ui/theme";
+import { MaterialOverride, Label, useColors } from "@/components/ui/theme";
 import { FeedbackExamples } from "./feedback-examples";
 import { Screen } from "@/components/ui/surfaces";
 import Dashboard from "@/components/dashboard";
@@ -20,13 +27,22 @@ export const storage = {
 };
 type Scenario = keyof typeof lab.scenarios;
 const kinds = Object.keys(lab.scenarios) as Scenario[];
-const Tools = createContext({ open: () => {}, simulation: "", recover: () => {} });
+const CaptureMode = createContext({protect:false,toggle:()=>{},classic:false,compare:()=>{},simulation:"",simulate:(_value:string)=>{}});
+const allowReview = {allow:(key:string)=>allowScreenCaptureAsync(key), status:"Capture allowed for local review."};
+export function LabSecurity({ children }: React.PropsWithChildren) {
+  const [simulation, simulate] = useState("");
+  const [classic,compare]=useState(false);
+  const [protect,choose] = useState(false);
+  return <CaptureMode.Provider value={{protect,classic,compare:()=>compare(old=>!old),simulation,simulate,toggle:()=>choose(old=>!old)}}>
+    <MaterialOverride.Provider value={classic ? previousMaterial : undefined}>
+    <DeviceSecurity storage={storage} review={protect ? undefined : allowReview}>{children}</DeviceSecurity>
+    </MaterialOverride.Provider>
+  </CaptureMode.Provider>;
+}
+const Tools = createContext({ examples:false, simulation: "", recover: () => {} });
 
 export function Entry() {
-  return <>
-    <Button label="Developer Tools" secondary onPress={useContext(Tools).open} />
-    <FeedbackExamples />
-  </>;
+  return useContext(Tools).examples ? <FeedbackExamples /> : null;
 }
 
 export function HomeView(props: React.ComponentProps<typeof Dashboard>) {
@@ -42,18 +58,23 @@ export function HomeView(props: React.ComponentProps<typeof Dashboard>) {
 }
 
 export function Shell({ children }: React.PropsWithChildren) {
+  const covered = React.useContext(Covered);
+  const capture = useContext(CaptureMode);
+  const v2=useContext(RestoreGestureTiming);
+  const [motionOpen,showMotion]=useState(false);
   const { user } = useAuth();
   const router = useRouter();
   const c = useColors();
+  const [examples,expose]=useState(false);
   const [visible, show] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
-  const [simulation, simulate] = useState("");
+  const {simulation,simulate}=capture;
   const lock = useRef(false);
   const email = user?.email;
   const current = kinds.find(kind => email?.startsWith(kind + "-") && email.endsWith("@example.invalid"));
   const name = current ? lab.scenarios[current] : user ? "Manual login" : "Signed out";
-  const recover = React.useCallback(() => simulate(""), []);
+  const recover = React.useCallback(() => simulate(""), [simulate]);
   const [resetKind, setResetKind] = useState<Scenario>();
   const open = () => { setResetKind(undefined); fail(""); show(true); };
 
@@ -109,7 +130,7 @@ export function Shell({ children }: React.PropsWithChildren) {
     }
   }
 
-  return <Tools.Provider value={{ open, simulation, recover }}>
+  return <Tools.Provider value={{ examples, simulation, recover }}>
     <SafeAreaView edges={["top"]} style={{ backgroundColor: c.surface }}>
       <Pressable accessibilityRole="button" accessibilityLabel={"Developer Tools, local lab, " + name}
         style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }} onPress={open}>
@@ -117,10 +138,21 @@ export function Shell({ children }: React.PropsWithChildren) {
       </Pressable>
     </SafeAreaView>
     <View style={{ flex: 1 }}>{children}</View>
-    <Modal visible={visible} animationType="none" onRequestClose={() => { if (!lock.current) show(false); }}>
+    <Modal visible={visible && !covered} animationType="none" onRequestClose={() => { if (!lock.current) show(false); }}>
       <Screen>
-        <ScrollView contentContainerStyle={{ paddingVertical: 16, gap: 12 }}>
+        <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 16, gap: 12 }}>
           <Label variant="heading">Developer Tools</Label>
+          <Button secondary label={examples ? "Hide feedback examples in More" : "Show feedback examples in More"}
+            onPress={()=>expose(value=>!value)} />
+          <Button secondary label="Tab motion laboratory" onPress={()=>showMotion(old=>!old)} />
+          {motionOpen && <>
+            <TravelControls />
+            <BenchmarkControls profile={v2 ? "Performance v2" : "Alternative timing"} close={()=>show(false)} />
+          </>}
+          <SecurityPanel toggle={capture.toggle} />
+          <Label variant="label">Material comparison</Label>
+          <Button secondary label={capture.classic ? "Use refined materials" : "Use previous materials"} onPress={capture.compare} />
+          <Button label="Return to app" onPress={()=>show(false)} />
           <Label>{lab.project} / {host}</Label>
           <Label>{email ?? "Choose an account to sign in."}</Label>
           <Label tone="muted">Synthetic data only. Switching leaves the current screen. Loading and error simulate Home responses.</Label>

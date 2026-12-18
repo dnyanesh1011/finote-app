@@ -3,7 +3,7 @@ import { Text, TextProps, useColorScheme, useWindowDimensions } from "react-nati
 import { useFonts } from "expo-font";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
-import { layoutFor, Scheme, themes, typeScale } from "./tokens";
+import { Colors, MaterialOverrideFn, layoutFor, Scheme, themes, typeScale } from "./tokens";
 
 const Theme = createContext({ scheme: "dark" as Scheme, fonts: false });
 
@@ -15,8 +15,11 @@ export function ThemeProvider({ scheme, children }: React.PropsWithChildren<{ sc
   return <Theme.Provider value={value}>{children}</Theme.Provider>;
 }
 
-export function useColors() {
-  return themes[useContext(Theme).scheme];
+export const MaterialOverride = createContext<MaterialOverrideFn|undefined>(undefined);
+export function useColors():Colors {
+  const palette = themes[useContext(Theme).scheme];
+  const previous=useContext(MaterialOverride);
+  return useMemo(()=>previous ? {...palette,previous} : palette,[previous,palette]);
 }
 
 export function useLayout() {

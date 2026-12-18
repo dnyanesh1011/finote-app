@@ -1,30 +1,26 @@
 import { useFeedback } from "@/hooks/use-feedback";
 import { InlineNotice } from "@/components/ui/notice";
-import { Picker } from "@/components/ledger"
+import { Picker,Tile } from "@/components/ledger"
 import { outcome, reviewHelp } from "@/utils/feedback"
 import { useDraftExit } from "@/hooks/use-draft-exit"
 import { useSubmission } from "@/hooks/use-submission"
 import { usePreferences, useVisibility } from "@/context/preferences"
-import BackButton from "@/components/back-button"
-import ButtonComponent from "@/components/button"
-import HeaderComponent from "@/components/header"
-import ModalWrapper from "@/components/modal-wrapper"
-import TextInputComponent from "@/components/text-input"
-import { Label } from "@/components/ui/theme"
-import Typo from "@/components/typo"
-import { expenseCategories, transactionTypes } from "@/constants/data"
-import { colors, radius, spacingX, spacingY } from "@/constants/theme"
+import { Field, Button, IconButton, Segments } from "@/components/ui/controls"
+import { Screen, Header } from "@/components/ui/surfaces"
+import { Label, useColors, useType } from "@/components/ui/theme"
+import { glass, space } from "@/components/ui/tokens"
+import { hints, eligibleWallet } from "@/utils/transaction-defaults"
+import { expenseCategories } from "@/constants/data"
 import { useAuth } from "@/context/auth-context"
 import { useWallets } from "@/context/wallet-feed"
 import { walletCurrency } from "@/utils/analytics"
-import { amountText } from "@/components/ui/amount"
+import { walletLabel,amountText } from "@/components/ui/amount"
 import {
   createTransactionId,
   createOrUpdateTransaction,
   deleteTransaction,
 } from "@/services/transaction-service"
 import { TransactionType } from "@/types"
-import { scale, verticalScale } from "@/utils/styling"
 import {
   parseFinancialInput,
 } from "@/utils/money"
@@ -39,17 +35,17 @@ import * as Icons from "phosphor-react-native"
 import React, { useEffect, useState } from "react"
 import {
   Platform,
-  Pressable,
   ScrollView,
-  StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native"
 
 
 const TransactionModal = () => {
   const { hidden } = useVisibility()
-  const locale = usePreferences()?.locale
+  const prefs = usePreferences()
+  const c = useColors()
+  const large = useType("display")
+  const locale = prefs?.locale
   const { user } = useAuth()
   const oldTransaction: any = useLocalSearchParams()
   const [revision] = useState(() => Number(oldTransaction.revision))
@@ -74,14 +70,24 @@ const TransactionModal = () => {
   const submission = useSubmission(user?.uid, () => navigation.isFocused())
   const [originalDate] = useState(() => oldTransaction.id
     ? utcCalendarDateForPicker(new Date(oldTransaction.date)) : transaction.date)
+  const [note, expand] = useState(!!oldTransaction.description)
+  const defaultWallet = React.useRef<string | null>(null)
   const exit = useDraftExit(draft !== String(oldTransaction.amount ?? "") ||
     transaction.type !== (oldTransaction.type === "income" ? "income" : "expense") ||
-    transaction.walletId !== (oldTransaction.walletId ?? "") ||
+    transaction.walletId !== (oldTransaction.walletId ?? defaultWallet.current ?? "") ||
     transaction.description !== (oldTransaction.description ?? "") ||
     transaction.category !== (oldTransaction.category ?? "") ||
     (transaction.date as Date).toDateString() !== (originalDate as Date).toDateString())
 
   const { data: wallets, loading: walletLoading, error: walletError } = useWallets()
+
+  const uid = user?.uid
+  useEffect(() => {
+    if (!uid || oldTransaction.id || walletLoading || walletError || defaultWallet.current !== null || transaction.walletId) return
+    const id = hints.pick(wallets,uid)?.id ?? ""
+    defaultWallet.current = id
+    if (id) setTransactionData(prev => ({...prev,walletId:id}))
+  },[uid,oldTransaction.id,walletLoading,walletError,wallets,transaction.walletId])
 
   const onDateChange = (event: any, selectedDate: any) => {
     const currentDate = selectedDate || transaction.date
@@ -129,7 +135,7 @@ const TransactionModal = () => {
       return
     }
     const selected = wallets.find(w => w.id === walletId)
-    if (walletId && (!selected || !walletCurrency(selected))) {
+    if (walletId && (walletLoading || walletError || !selected || !eligibleWallet(selected,uid))) {
       report(reviewHelp.blocked)
       return
     }
@@ -174,6 +180,7 @@ const TransactionModal = () => {
       saved = result.success
       if (!submission.active()) return
       if (saved) {
+        if (selected && !oldTransaction.id) hints.remember(selected,user.uid,type === "expense" ? category : undefined)
         exit.saved()
         feedback.notify(oldTransaction?.id ? "Transaction updated" : "Transaction saved")
         navigation.goBack()
@@ -224,224 +231,64 @@ const TransactionModal = () => {
   })
 
   if (!submission.valid) return null
-  return (
-    <ModalWrapper>
-      <View style={styles.container}>
-        <HeaderComponent
-          title={oldTransaction?.id ? "Update transaction" : "New Transaction"}
-          leftIcon={<BackButton />}
-          style={{ marginBottom: spacingY._10 }}
-        />
-
-        {/* Form */}
-        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.form}
-        >
-          {/* inputContainer */}
-          <View style={styles.inputContainer}>
-            <Picker label="Type" value={transaction.type}
-              options={transactionTypes.map(item => ({ id: item.value, name: item.label }))}
-              onChange={type => setTransactionData({ ...transaction, type })} />
+  const eligible = wallets.filter(w => eligibleWallet(w,uid))
+  const selected = eligible.find(w => w.id === transaction.walletId)
+  const expense = transaction.type === "expense"
+  const editing = !!oldTransaction.id
+  const categories = Object.values(expenseCategories).sort((a,b) =>
+    hints.frequency(uid,b.value) - hints.frequency(uid,a.value))
+  return <Screen>
+    <Header title={editing ? "Edit transaction" : "New transaction"} action={
+      <IconButton label="Back" disabled={loading} icon={<Icons.ArrowLeft color={c.ink} size={22} />}
+        onPress={() => navigation.goBack()} />} />
+    <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
+      <View pointerEvents={loading ? "none" : "auto"} accessibilityElementsHidden={loading}
+        importantForAccessibility={loading ? "no-hide-descendants" : "auto"} style={{ gap:space.sm,paddingVertical:space.md }}>
+        <Segments options={["Expense","Income"] as const} value={expense ? "Expense" : "Income"}
+          onChange={type => { report(""); setTransactionData({...transaction,type:type.toLowerCase(),category:""}) }} />
+        <View style={c.previous ? {...glass(c),padding:space.md} : {paddingVertical:space.sm}}>
+          <Field label={"Amount " + (selected?.currencyCode ?? "(choose wallet)")} value={draft}
+            keyboardType="decimal-pad" autoCorrect={false} editable={!loading} placeholder="0.00"
+            style={{ ...large,fontVariant:["tabular-nums"],color:expense ? c.expense : c.income }}
+            error={amountError} onChangeText={value=>{setDraft(value); setAmountError(""); report("")}} />
+        </View>
+        {walletLoading && <InlineNotice kind="pending" message="Loading wallets..." />}
+        <InlineNotice message={walletError ?? ""} />
+        {eligible.length !== wallets.length && <InlineNotice kind="info" message={reviewHelp.blocked} />}
+        <View style={{...glass(c),overflow:"hidden"}}>
+        {eligible.length ? <Picker label="Wallet" value={transaction.walletId}
+          options={eligible.map(w=>({id:w.id,name:walletLabel(w.name,walletCurrency(w)!,hidden ? undefined :
+            amountText({minor:w.amountMinorUnits!,currency:walletCurrency(w)!},locale))}))}
+          onChange={walletId=>{report(""); setTransactionData({...transaction,walletId})}} /> :
+          !walletLoading && !walletError && <Label>Create or confirm a wallet before saving.</Label>}
+        {expense && <Picker label="Expense category" value={transaction.category ?? ""}
+          options={categories.map(item=>({id:item.value,name:item.label}))}
+          onChange={category=>{report("");setTransactionData({...transaction,category})}} />}
+        <Tile row label={"Date / "+formatUtcCalendarDate(transaction.date as Date)} onPress={()=>setShowDatePicker(!showDatePicker)}>
+          <View style={{flexDirection:"row",alignItems:"center",gap:space.sm}}>
+            <Label variant="caption" tone="muted">Date</Label>
+            <Label variant="label" style={{flex:1}}>{formatUtcCalendarDate(transaction.date as Date)}</Label>
+            <Label tone="accent">{showDatePicker ? "Done" : "\u203a"}</Label>
           </View>
-
-          {/* inputContainer */}
-          <View style={styles.inputContainer}>
-            {walletLoading && <Typo size={13}>Loading wallets...</Typo>}
-            {walletError && (
-              <Typo size={13} color={colors.rose}>
-                {walletError}
-              </Typo>
-            )}
-            <Picker label="Wallet" value={transaction.walletId}
-              options={wallets.map(wallet => ({ id: wallet.id,
-                name: !walletCurrency(wallet) ? wallet.name + " (currency unconfirmed)" : hidden ? wallet.name :
-                  wallet.name + " (" + amountText({ minor: wallet.amountMinorUnits!, currency: walletCurrency(wallet) ?? "" }, locale) + ")" }))}
-              onChange={walletId => { report(""); setTransactionData({ ...transaction, walletId }) }} />
-          </View>
-
-          {/* expense category Container */}
-          {transaction.type === "expense" && (
-            <View style={styles.inputContainer}>
-              <Picker label="Expense category" value={transaction.category ?? ""}
-                options={Object.values(expenseCategories).map(item => ({ id: item.value, name: item.label }))}
-                onChange={category => { report(""); setTransactionData({ ...transaction, category }) }} />
-            </View>
-          )}
-
-          {/* input Container end */}
-
-          {/* Date picker */}
-          <View style={styles.inputContainer}>
-            <Label variant="label" style={{ color: colors.neutral200 }}>Date</Label>
-            {!showDatePicker && (
-              <Pressable
-                style={styles.dateInput}
-                onPress={() => setShowDatePicker(true)}
-              >
-                <Typo size={14}>
-                  {formatUtcCalendarDate(transaction.date as Date)}
-                </Typo>
-              </Pressable>
-            )}
-            {showDatePicker && (
-              <View style={Platform.OS === "ios" && styles.iosDatePicker}>
-                <DateTimePicker
-                  themeVariant="dark"
-                  value={transaction.date as Date}
-                  textColor={colors.white}
-                  mode="date"
-                  display={Platform.OS === "ios" ? "spinner" : "default"}
-                  onChange={onDateChange}
-                />
-                {Platform.OS === "ios" && (
-                  <TouchableOpacity
-                    style={styles.datePickerButton}
-                    onPress={() => setShowDatePicker(false)}
-                  >
-                    <Typo size={15} color={colors.primary} fontWeight={"500"}>
-                      Confirm
-                    </Typo>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-          </View>
-
-          {/* amount expense - income */}
-          <View style={styles.inputContainer}>
-            <Label variant="label" style={{ color: colors.neutral200 }}>Amount</Label>
-            <TextInputComponent
-              editable={!loading}
-              inputStyle={{ fontVariant: ["tabular-nums"] }}
-              keyboardType="decimal-pad"
-              accessibilityLabel="Amount" accessibilityHint={amountError || undefined}
-              value={draft}
-              onChangeText={value => { setDraft(value); if (amountError) { setAmountError(""); report("") } }}
-            />
-          </View>
-
-          {/* description of transaction */}
-
-          <View style={styles.inputContainer}>
-            <View style={styles.flexRow}>
-              <Label variant="label" style={{ color: colors.neutral200 }}>Description</Label>
-              <Typo color={colors.neutral500} size={14}>
-                {" "}
-                (Optional)
-              </Typo>
-            </View>
-            <TextInputComponent
-              editable={!loading}
-              accessibilityLabel="Description" accessibilityHint="Optional, up to 500 characters"
-              value={transaction.description}
-              maxLength={500}
-              multiline
-              containerStyle={styles.transactionDesc}
-              onChangeText={(value) =>
-                setTransactionData({
-                  ...transaction,
-                  description: value,
-                })
-              }
-            />
-          </View>
-
-          <View style={styles.inputContainer}>
-            <View style={styles.flexRow}>
-              <Label variant="label" style={{ color: colors.neutral200 }}>Receipt</Label>
-            </View>
-            <Typo color={colors.neutral350} size={14}>
-              {transaction.image ? "Existing receipt retained." : "Uploads unavailable pending private storage."}
-            </Typo>
-          </View>
-        </ScrollView>
+        </Tile>
+        {showDatePicker && <DateTimePicker themeVariant={prefs?.scheme} textColor={c.ink}
+          value={transaction.date as Date} mode="date" display={Platform.OS === "ios" ? "spinner" : "default"}
+          onChange={onDateChange} />}
+        <Tile row label={note ? "Hide note" : transaction.description ? "Show note" : "Add note"} onPress={()=>expand(!note)}>
+          <Label tone="accent" variant="label">{note ? "Hide note" : transaction.description ? "Show note" : "+ Add note"}</Label>
+        </Tile>
+        </View>
+        {note && <Field label="Note (optional)" value={transaction.description} multiline
+          onChangeText={description=>setTransactionData({...transaction,description})} />}
+        <Label variant="caption" tone="muted">{transaction.image ? "Existing receipt retained." : "Receipts / uploads unavailable"}</Label>
+        {editing && <Button secondary label="Delete transaction" disabled={loading} onPress={showDeleteAlert} />}
       </View>
-      <InlineNotice kind={loading ? "pending" : "error"} message={loading ? "Waiting for confirmation..." : error} />
-      <View style={styles.footer}>
-        {oldTransaction?.id && !loading && (
-          <ButtonComponent
-            accessibilityRole="button" accessibilityLabel="Delete transaction"
-            onPress={showDeleteAlert}
-            style={{
-              backgroundColor: colors.rose,
-              paddingHorizontal: spacingX._15,
-            }}
-          >
-            <Icons.Trash
-              color={colors.white}
-              size={verticalScale(24)}
-              weight="bold"
-            />
-          </ButtonComponent>
-        )}
-        <ButtonComponent
-          onPress={onSubmit}
-          loading={loading}
-          style={{ flex: 1 }}
-        >
-          <Typo color={colors.white} fontWeight={"800"}>
-            {oldTransaction?.id ? "Update" : "Submit"}
-          </Typo>
-        </ButtonComponent>
-      </View>
-    </ModalWrapper>
-  )
+    </ScrollView>
+    <InlineNotice message={amountError ? "" : error} />
+    <Button label={editing ? "Save changes" : expense ? "Save expense" : "Save income"}
+      loading={loading} onPress={onSubmit} />
+  </Screen>
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: spacingY._20,
-  },
-  form: {
-    gap: spacingY._20,
-    paddingVertical: spacingY._15,
-    paddingBottom: spacingY._40,
-  },
-  footer: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-    paddingHorizontal: spacingX._20,
-    gap: scale(12),
-    paddingTop: spacingX._15,
-    borderTopColor: colors.neutral700,
-    borderTopWidth: 1,
-  },
-  inputContainer: {
-    gap: spacingY._10,
-  },
-  flexRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacingX._5,
-  },
-  dateInput: {
-    flexDirection: "row",
-    height: verticalScale(54),
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.neutral350,
-    borderRadius: radius._17,
-    borderCurve: "continuous",
-    paddingHorizontal: spacingX._15,
-  },
-  iosDatePicker: {},
-  datePickerButton: {
-    backgroundColor: colors.neutral700,
-    alignSelf: "flex-end",
-    padding: spacingY._7,
-    marginRight: spacingX._7,
-    paddingHorizontal: spacingY._15,
-    borderRadius: radius._10,
-  },
-  transactionDesc: {
-    flexDirection: "row",
-    height: verticalScale(100),
-    alignItems: "flex-start",
-    paddingVertical: 15,
-  },
-})
 
 export default TransactionModal

@@ -6,10 +6,10 @@ export const themes = {
     income: "#5BE3B0", expense: "#FF929D", veil: "rgba(0,0,0,0.62)",
   },
   light: {
-    canvas: "#F5F5FA", surface: "#FFFFFF", raised: "#EAE9F4",
-    ink: "#191826", muted: "#555467", outline: "#757387",
-    accent: "#5934BE", action: "#5934BE", onAction: "#FFFFFF",
-    income: "#006846", expense: "#AF213F", veil: "rgba(15,12,36,0.45)",
+    canvas: "#F6F6FA", surface: "#FFFFFF", raised: "#ECECF3",
+    ink: "#191822", muted: "#5D5B68", outline: "#757387",
+    accent: "#603BBE", action: "#603BBE", onAction: "#FFFFFF",
+    income: "#116C4E", expense: "#AD2C49", veil: "rgba(15,12,36,0.45)",
   },
 };
 // Supplemental series colors follow the theme's accent, income and expense.
@@ -34,13 +34,19 @@ export const motion = {
   easing: [0.2, 0, 0, 1] as const,
   spring: { damping: 20, stiffness: 340, mass: 0.7 },
 };
-export const typeScale = {
-  caption: { fontSize: 13, lineHeight: 19, fontFamily: "InterRegular" },
+const roles = {
+  supporting: { fontSize: 13, lineHeight: 19, fontFamily: "InterRegular" },
   body: { fontSize: 16, lineHeight: 24, fontFamily: "InterRegular" },
-  label: { fontSize: 15, lineHeight: 22, fontFamily: "InterSemi" },
-  heading: { fontSize: 24, lineHeight: 33, fontFamily: "InterSemi", letterSpacing: -0.45 },
+  primary: { fontSize: 15, lineHeight: 22, fontFamily: "InterSemi" },
+  screenTitle: { fontSize: 27, lineHeight: 35, fontFamily: "InterSemi", letterSpacing: -0.45 },
   section: { fontSize: 19, lineHeight: 27, fontFamily: "InterSemi", letterSpacing: -0.25 },
-  display: { fontSize: 36, lineHeight: 46, fontFamily: "InterSemi", letterSpacing: -1 },
+  financial: { fontSize: 34, lineHeight: 44, fontFamily: "InterSemi", letterSpacing: -1 },
+  subsection: { fontSize: 16, lineHeight: 23, fontFamily: "InterSemi", letterSpacing: -0.1 },
+  metadata: { fontSize: 12, lineHeight: 17, fontFamily: "InterRegular", letterSpacing: 0.15 },
+};
+export const typeScale = {
+  ...roles, caption: roles.supporting, heading: roles.screenTitle,
+  display: roles.financial, label: roles.primary,
 };
 
 export function layoutFor(width: number, fontScale: number) {
@@ -58,6 +64,41 @@ export const navigationMotion = {
 } as const;
 
 export const feedbackMotion = {
-  dialog: 210, sheet: 290, toast: 190, exit: 150, hold: 3400,
+  dialog: 210, sheet: 290, toast: 220, toastExit: 175, exit: 150, hold: 3400,
   settle: { damping: 30, stiffness: 260, mass: 1, overshootClamping: true },
 } as const;
+
+
+export type MaterialRole = "panel" | "control" | "floating" | "selection" | "financial";
+type Palette = typeof themes.dark;
+export type MaterialOverrideFn = (c:Palette, role:"panel"|"control"|"floating"|"selection")=>Omit<ReturnType<typeof surface>,"backgroundColor"|"borderTopColor"> & {backgroundColor:string; borderTopColor:string};
+export type Colors = Palette & { previous?:MaterialOverrideFn };
+
+export const materials = {
+  dark:{ canvas:themes.dark.canvas, content:"#16151F", financial:["#413364","#27223F","#191824"],
+    dock:"#242136", interactive:"#302B45EB", edge:"#CBBCFF47", selected:"#473574", overlay:"#211F30FA" },
+  light:{ canvas:themes.light.canvas, content:"#FFFFFF", financial:["#EEEDF7","#F8F9FC","#FFFFFF"],
+    dock:"#F7F7FC", interactive:"#F3F4F9", edge:"#FFFFFF", selected:"#E5DFFA", overlay:"#FCFAFFFC" },
+} as const;
+export function material(c:Palette) {
+  return c.canvas===themes.light.canvas ? materials.light : materials.dark;
+}
+function surface(c:Palette,role:MaterialRole) {
+  const m=material(c);
+  const floating=role==="floating";
+  const control=role==="control";
+  const selected=role==="selection";
+  const panel=role==="panel";
+  return {
+    backgroundColor:panel ? m.content : floating ? m.overlay : selected ? m.selected : control ? m.interactive : m.financial[1],
+    borderRadius:control || selected ? radius.md : radius.lg,
+    borderWidth:panel || selected ? 0 : 1,
+    borderColor:m===materials.light ? c.outline+(control ? "65" : "42") : control ? c.accent+"42" : c.outline+"30",
+    borderTopColor:m.edge,
+    ...(floating ? elevation.floating : elevation.flat),
+    ...(floating && m===materials.light ? {elevation:2,shadowOpacity:0.07,shadowRadius:12} : {}),
+  };
+}
+export function glass(c:Colors,role:MaterialRole="panel") {
+  return c.previous ? c.previous(c,role==="financial"?"panel":role) : surface(c,role);
+}

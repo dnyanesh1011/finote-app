@@ -126,6 +126,10 @@ export type ImageUploadProps = {
 };
 
 export type UserType = {
+  emailVerified?: boolean;
+  passwordLinked?: boolean;
+  profileUnavailable?: boolean;
+  profileLoading?: boolean;
   uid?: string;
   email?: string | null;
   name: string | null;
@@ -139,7 +143,8 @@ export type UserDataType = {
 
 export type AuthContextType = {
   user: UserType;
-  setUser: Function;
+  retryProfile: () => void;
+  saveName: (name: string) => Promise<boolean>;
   login: (
     email: string,
     password: string
@@ -149,9 +154,9 @@ export type AuthContextType = {
     password: string,
     name: string
   ) => Promise<{ success: boolean; msg?: string }>;
-  updateUserData: (userId: string) => Promise<void>;
   forgotPassword: (email: string) => Promise<{ success: boolean; msg?: string }>;
   logout: () => Promise<{ success: boolean; msg?: string }>;
+  verifyPassword: (value: string) => Promise<boolean>;
   updatePassword: (
     oldPassword: string,
     newPassword: string

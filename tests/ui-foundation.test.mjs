@@ -1,8 +1,8 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { amountText } from "../components/ui/amount";
-import { themes, layoutFor } from "../components/ui/tokens";
+import { scopedAmount,walletLabel,amountText } from "../components/ui/amount";
+import { glass,material,themes, layoutFor } from "../components/ui/tokens";
 import { FinancialCard, TransactionRow } from "../components/ui/finance";
 import { Button, Segments } from "../components/ui/controls";
 
@@ -41,10 +41,11 @@ describe("presentation foundation", () => {
       const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
       expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(4.5);
     }
-    for (const bg of [c.canvas, c.surface, c.raised]) {
+    for (const bg of [c.canvas, c.surface, c.raised,material(c).content,material(c).dock,...material(c).financial]) {
       for (const fg of [c.ink, c.muted, c.accent, c.income, c.expense]) check(fg, bg);
     }
     check(c.action, c.onAction);
+    check(c.accent, material(c).selected);
   });
 
   it("stacks for large text and caps wide layouts", () => {
@@ -82,4 +83,22 @@ describe("presentation foundation", () => {
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(html).toContain('aria-checked="true">');
   });
+});
+
+vi.mock("expo-linear-gradient",()=>({LinearGradient:()=>null}));
+
+it.each(Object.values(themes))("separates quiet content, finance, controls and overlay",c=>{
+  const roles=["panel","financial","control","floating"].map(role=>glass(c,role));
+  expect(new Set([c.canvas,...roles.map(role=>role.backgroundColor)]).size).toBe(5);
+  expect(roles[0].borderWidth).toBe(0);
+  expect(roles[0].elevation).toBe(0);
+  expect(roles[3].elevation).toBeGreaterThan(0);
+});
+it("keeps wallet identity and exact digits while avoiding redundant currency",()=>{
+  expect(walletLabel("Everyday INR","INR")).toBe("Everyday INR");
+  expect(walletLabel("Everyday INR","INR","INR 20,001.25")).toBe("Everyday INR / 20,001.25");
+  expect(walletLabel("Everyday INR","USD")).toBe("Everyday INR / USD");
+  expect(scopedAmount("+INR 0.29","INR")).toBe("+\u20b90.29");
+  expect(scopedAmount("USD 0.29","USD")).toBe("USD 0.29");
+  expect(scopedAmount("Hidden","INR")).toBe("Hidden");
 });

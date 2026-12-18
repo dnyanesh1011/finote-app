@@ -36,7 +36,7 @@ function Gallery({ dark, toggle }: { dark: boolean; toggle: () => void }) {
   const income = panel === "income";
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingVertical: space.xl, gap: space.lg }}>
         <Header title="Finote Studio" action={<IconButton label={dark ? "Use light theme" : "Use dark theme"}
           onPress={toggle} icon={<ThemeIcon color={c.accent} size={23} />} />} />

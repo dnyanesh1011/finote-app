@@ -15,7 +15,7 @@ import { SUPPORTED_CURRENCY_CODES } from "@/utils/money";
 import { Wallet, walletCurrency } from "@/utils/analytics";
 import { Button, Field } from "@/components/ui/controls";
 import { Header, Screen } from "@/components/ui/surfaces";
-import { Label, ThemeProvider } from "@/components/ui/theme";
+import { Label } from "@/components/ui/theme";
 import { Pending, Picker, inset, section } from "@/components/ledger";
 import ImageUpload from "@/components/image-upload";
 
@@ -23,15 +23,14 @@ const storage = localTools()?.storage ?? AsyncStorage;
 const currencies = SUPPORTED_CURRENCY_CODES.map(code => ({ id: code, name: code }));
 
 export default function WalletModal() {
-  const { id, scheme } = useLocalSearchParams<{ id?: string; scheme?: string }>();
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const uid = useAuth().user?.uid;
   const owner = useRef(uid);
   const feed = useWallets();
   const wallet = feed.data.find(w => w.id === id);
   if (!uid || owner.current !== uid) return null;
-  return <ThemeProvider scheme={scheme === "light" ? "light" : "dark"}>
-    <Screen>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[inset, section]}>
+  return <Screen>
+      <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[inset, section]}>
         <Header title={id ? "Edit wallet" : "New wallet"} />
         {id && !wallet ? <>
           <Pending feed={feed} label="wallet" />
@@ -39,8 +38,7 @@ export default function WalletModal() {
           <Button label="Close" onPress={() => router.back()} />
         </> : <Form key={id ?? "new"} wallet={wallet} uid={uid} />}
       </ScrollView>
-    </Screen>
-  </ThemeProvider>;
+    </Screen>;
 }
 
 function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
@@ -116,7 +114,7 @@ function Form({ uid, wallet }: { uid: string; wallet?: Wallet }) {
       <Picker label="Currency" options={currencies} value={currency} onChange={value => { setCurrency(value); if (error.startsWith("Choose a currency")) setError(""); }} />}
     <Label variant="caption" tone="muted">Currency is fixed when the wallet is created.</Label>
     {wallet ? <>
-    <Label variant="section">Optional image</Label>
+    <Label variant="subsection">Optional image</Label>
     <Label variant="caption" tone="muted">Only choose a public icon. Never upload receipts or personal information.</Label>
     <ImageUpload file={typeof image === "number" ? null : image} placeholder="Choose icon"
       onSelect={setImage} onClear={() => setImage(null)} />

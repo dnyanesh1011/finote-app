@@ -26,7 +26,7 @@ const Input = (props: InputProps) => {
         </Typo>
       )}
       {props.type === "password" && (
-        <Pressable onPress={() => setShowPassword(!showPassword)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"} hitSlop={12} onPress={() => setShowPassword(!showPassword)}>
           {showPassword ? (
             <Icons.Eye size={20} color={colors.white} />
           ) : (

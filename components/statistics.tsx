@@ -1,4 +1,3 @@
-import { useAppearance } from "@/context/preferences";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Activity, ActivityRow } from "@/utils/dashboard";
@@ -6,10 +5,10 @@ import { activityYear, Feed, partition, report, Wallet, walletCurrency } from "@
 import { formatUtcCalendarDate, getUtcReportingRange, ReportingPeriod } from "@/utils/reporting-date";
 import { AnalyticsPanels } from "./statistics-charts";
 import { Ledger, Pending, Picker, section, Title } from "./ledger";
-import { Segments } from "./ui/controls";
+import { Button, Segments } from "./ui/controls";
 import { EmptyState, ErrorState, Screen } from "./ui/surfaces";
-import { Label, ThemeProvider } from "./ui/theme";
-import { Scheme, space } from "./ui/tokens";
+import { Label, useColors } from "./ui/theme";
+import { space } from "./ui/tokens";
 
 const periods = ["Weekly", "Monthly", "Yearly"] as const;
 const none: Activity[] = [];
@@ -19,16 +18,7 @@ type Props = {
   edit: (row: ActivityRow) => void;
 };
 
-export function Statistics(props: Props) {
-  const { scheme, change: toggle } = useAppearance();
-  return <ThemeProvider scheme={scheme}>
-    <Content {...props} scheme={scheme} toggle={toggle} />
-  </ThemeProvider>;
-}
-
-function Content({ wallets, transactions, now, period, change, edit, scheme, toggle }: Props & {
-  scheme: Scheme; toggle: (scheme: Scheme) => void;
-}) {
+export function Statistics({ wallets, transactions, now, period, change, edit }: Props) {
   const [choice, choose] = useState("");
   const [walletId, select] = useState("");
   const { groups, excluded } = useMemo(() =>
@@ -53,8 +43,8 @@ function Content({ wallets, transactions, now, period, change, edit, scheme, tog
   const last = new Date(range.endExclusive.getTime() - 1);
   const dates = (first ? formatUtcCalendarDate(new Date(first + "T00:00:00Z")) : "First year") +
     " – " + formatUtcCalendarDate(last) + " · UTC";
-  const header = <View style={[section, { gap: space.md }]}>
-    <Title title="Statistics" scheme={scheme} change={toggle} />
+  const header = <View style={[section, { gap: useColors().previous ? space.md : space.xs }]}>
+    <Title title="Statistics" />
     <Segments options={periods} value={periods.find(p => p.toLowerCase() === period)!}
       onChange={label => {
         const next = label.toLowerCase() as ReportingPeriod;
@@ -63,6 +53,9 @@ function Content({ wallets, transactions, now, period, change, edit, scheme, tog
     <Label variant="caption" tone="muted">{dates}</Label>
     <Pending feed={wallets} label="wallets" />
     <Pending feed={transactions} label="transactions" />
+    {ready && (transactions.cached || wallets.cached) && <Label accessibilityLiveRegion="polite" tone="muted">Saved or pending data. Totals may be out of date until synced.</Label>}
+    {transactions.disconnected && <Button secondary label="Reconnect report" onPress={transactions.retry} />}
+    {wallets.disconnected && <Button secondary label="Reconnect wallets" onPress={wallets.retry} />}
     {ready && <>
       {!!excluded && <Label tone="muted">{excluded} excluded · Unconfirmed or unmatched records</Label>}
       {(currencies.length > 1 || (choice && !groups.has(choice))) &&
@@ -77,7 +70,7 @@ function Content({ wallets, transactions, now, period, change, edit, scheme, tog
         <>
           <AnalyticsPanels key={JSON.stringify([period, currency, walletId, activeYear])}
             result={result} items={items} currency={currency} period={period} />
-          <Label variant="heading" accessibilityRole="header">Transactions · UTC</Label>
+          <Label variant="section" accessibilityRole="header">Transactions · UTC</Label>
         </>}
     </>}
   </View>;

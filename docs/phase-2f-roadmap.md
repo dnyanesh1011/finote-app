@@ -1,5 +1,27 @@
 # Phase 2F | Approved requirements and feasibility
 
+## Phase 2F.4 closed locally | Production NO-GO
+
+Read the [final acceptance and release gates](phase-2f4-r5-motion.md). Glide is the default root-tab motion with 245ms opaque directional travel. Keep the persistent capsule, live icons, retained Statistics and Performance v2 modal gestures. Standard Expo Go acceptance passed 7/7, with Excellent smoothness and the previous freezing sensation reported completely eliminated. The cause remains unconfirmed. Minified physical comparison, signed Android verification and native measurements remain open. PIN stays deferred. Wait for explicit Phase 2F.5 authorization.
+
+Earlier phase notes below describe their original scope and approval state.
+
+## Phase 2F.4-R4 | Accepted before R5
+
+Read [R4 findings and phone checklist](phase-2f4-r4-visual-hierarchy.md). R3 passed 14/14 executable checks with PIN deferred. Keep opaque signed tab travel, one measured selection, semantic Inter roles, grouped Settings, lab-only diagnostics and the persistent feedback host. Preserve Performance v2. No checkpoint or Phase 2F.5. Production NO-GO.
+
+## Phase 2F.4-R3
+
+Phase 2F.4-R2 accepted 16/16. R3 accepted 14/14 with PIN deferral. Local PIN remains unavailable pending reviewed native safeguards. Production NO-GO, no checkpoint or Phase 2F.5 authorization. See [R3 findings](phase-2f4-r3-auth-navigation.md).
+
+## Phase 2F.4-R2
+
+Phase 2F.4-R physical 12/13. R2 local verification passed. R9, comparative phone measurements, signed-build privacy verification and previous release gates remain open. No closure, commit or Phase 2F.5 authorization. Production NO-GO. See [R2 investigation and physical checklist](phase-2f4-r2-material-privacy-refinement.md).
+
+## Phase 2F.4-R | Open
+
+The active scope is remediation and physical preparation. Checkpoint, release and Phase 2F.5 require separate approval. Preserve financial containment and existing production gates. Follow [remediation and physical checklist](phase-2f4-remediation.md).
+
 Phase 2F.0 financial remediation was separately authorized for local implementation. See [remediation](financial-remediation.md). 2F.1 physical acceptance passed 16/16 and the local checkpoint is authorized. Phase 2F.2 functional acceptance and local checkpoint approval are recorded. Later phases, commits and deployment require separate approval. See [acceptance](phase-2e-acceptance.md) and [status](development-status.md).
 
 ## Current gate
@@ -27,7 +49,7 @@ Keep native Android and predictive Back where available. Do not install a compet
 
 ## 2F.3 | Mandatory motion investigation and visual refinement
 
-[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated regression fixes and before Phase 2F.4. Production NO-GO. The original investigation criteria follow for reference. These are hypotheses. The subjective scores alone do not identify a cause. Preserve the responsive start region, safe cancellation, accessible alternatives, financial locks and one-action semantics.
+[Phase 2F.3](phase-2f3-visual-motion-refinement.md) is implemented locally on ee2f473. [Phase 2F.3-R](phase-2f3-motion-performance-remediation.md) and Phase 2F.3 are closed locally upon verification of the authorized checkpoint. OnePlus 15R functional 13/13 and remediation 8/8 passed. Performance v2 earned 8/8 Excellent in minified Expo Go. Expanded gesture checks G1-G8 passed 8/8 with overall quality Good. These records overlap. Preserve the v2 default and accepted geometry. Require explicit authorization for demonstrated motion regression fixes. Production NO-GO. The original investigation criteria follow for reference. These are hypotheses. The subjective scores alone do not identify a cause. Preserve the responsive start region, safe cancellation, accessible alternatives, financial locks and one-action semantics.
 
 1. **Dialogs.** Compare first and repeated opens and dismissals. Check abrupt boundaries, scale and opacity coordination, synchronized dimming, mount cost, responsiveness and interruption in either direction.
 2. **Toasts.** Check entry and exit easing, position relative to opacity, abrupt removal, rapid replacement, navigation overlap, layout shifts and response latency.
@@ -43,11 +65,7 @@ The separately authorized graphical Statistics implementation passed Phase 2E fu
 
 ## 2F.4 | Profile and account security
 
-Authenticated More opens Profile. components/account.tsx shows name and registered email, edits the display name and confirms sign-out. The account preview stubs password management and switches synthetic users. The tabs preview intentionally opens Settings from More. Neither preview validates Firebase sign-in.
-
-The change-password route checks the current and matching new passwords with masked inputs. context/auth-context.tsx builds an email credential, reauthenticates, then calls Firebase updatePassword. The forgot-password route uses sendPasswordResetEmail. Inspect real outcomes only with isolated Auth and synthetic identities. No verification-state or provider-specific management UI was found.
-
-Extend personal information editing and registered email display, expose email verification status, handle provider differences, recent authentication, cancellation, loading, recovery and safe errors. Use supported Firebase Auth flows. Never persist plaintext passwords, log credentials or bypass reauthentication. Keep public profile and receipt uploads disabled. Account deletion and biometric locking require separate security and lifecycle review.
+[Local implementation and physical checklist](phase-2f4-profile-account-security.md). Pending OnePlus acceptance and explicit checkpoint approval. Preserve provider-derived identity, session-scoped operations, reauthentication, generic recovery replies, local initials and private export boundaries. No public profile upload, deletion, provider management, biometric locking or email verification delivery work. Keep 2F.5 on hold.
 
 ## 2F.5 | Reliability
 

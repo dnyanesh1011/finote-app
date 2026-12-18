@@ -1,3 +1,6 @@
+import { TabHeight } from "./tab-clearance";
+import { Covered } from "@/context/device-lock";
+import { glass, elevation, radius, space } from "./tokens";
 import React, { ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -5,7 +8,6 @@ import Animated from "react-native-reanimated";
 import { Button } from "./controls";
 import { enter, useMotionPolicy } from "./motion";
 import { Label, useColors, useLayout } from "./theme";
-import { elevation, radius, space } from "./tokens";
 
 export function Reveal(props: import("react-native").ViewProps) {
   const { reduced, content } = useMotionPolicy();
@@ -15,8 +17,9 @@ export function Reveal(props: import("react-native").ViewProps) {
 export function Screen({ children }: React.PropsWithChildren) {
   const c = useColors();
   const { contentWidth } = useLayout();
+  const floating=React.useContext(TabHeight)>0;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.canvas }}>
+    <SafeAreaView edges={floating ? ["top","left","right"] : undefined} style={{ flex: 1, backgroundColor: c.canvas }}>
       <View style={{ flex: 1, width: "100%", maxWidth: contentWidth, alignSelf: "center" }}>
         {children}
       </View>
@@ -27,7 +30,7 @@ export function Screen({ children }: React.PropsWithChildren) {
 export function Header({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <Label accessibilityRole="header" variant="heading" style={{ flex: 1 }}>{title}</Label>
+      <Label accessibilityRole="header" variant="screenTitle" style={{ flex: 1 }}>{title}</Label>
       {action}
     </View>
   );
@@ -73,10 +76,11 @@ export function ErrorState({ message, retry }: { message: string; retry: () => v
 export type Overlay = React.PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>;
 
 export function ModalContainer({ visible, title, onClose, children, sheet }: Overlay & { sheet?: boolean }) {
+  const covered = React.useContext(Covered);
   const c = useColors();
   const { reduced } = useMotionPolicy();
   return (
-    <Modal animationType={reduced ? "none" : "fade"} transparent visible={visible} onRequestClose={onClose}>
+    <Modal animationType={reduced ? "none" : "fade"} transparent visible={visible && !covered} onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1, backgroundColor: c.veil }}>
         <Pressable accessible={false} onPress={onClose} style={StyleSheet.absoluteFill} />
@@ -84,10 +88,10 @@ export function ModalContainer({ visible, title, onClose, children, sheet }: Ove
           alignItems: "center", paddingHorizontal: sheet ? 0 : space.lg }}>
           <Animated.View accessibilityViewIsModal
             style={[elevation.floating, { width: "100%", maxWidth: sheet ? 640 : 440,
-              maxHeight: "90%", backgroundColor: c.surface, borderRadius: radius.lg,
+              maxHeight: "90%", ...glass(c,"floating"), borderRadius: radius.lg,
               padding: space.xl, gap: space.lg }]}>
             <Header title={title} />
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>{children}</ScrollView>
+            <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>{children}</ScrollView>
             <Button secondary label="Close" onPress={onClose} />
           </Animated.View>
         </SafeAreaView>

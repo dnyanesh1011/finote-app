@@ -11,7 +11,7 @@ vi.mock("react-native", () => ({
 vi.mock("firebase/firestore", () => ({
   collection: (_, name) => name, query: (name, ...filters) => ({ name, filters }),
   Timestamp: { fromMillis: n => n }, where: (...args) => args, orderBy: (...args) => args,
-  onSnapshot(query, next) {
+  onSnapshot(query, options, next) {
     const stop = vi.fn();
     env.feeds.push({ query, next: id => next({ docs: [{ id, data: () => ({}) }] }), stop });
     return stop;

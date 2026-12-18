@@ -86,3 +86,9 @@ Integrity monitoring should compare aggregates/counts using an approved read-onl
 4. Account deletion scope, tombstone retention, and financial/receipt retention period.
 5. Crash-reporting provider, privacy disclosure, data retention, and any paid plan.
 6. Deployment of Firestore rules/indexes, any Functions/Cloud Run service, and external Android build/distribution.
+
+## Phase 2F.4 security boundary
+
+Auth is authoritative for email, verification and provider metadata. Owner-editable profile fields convey no privilege. A future production security review should separately restrict profile document fields and validate the profile schema in rules with compatibility tests. Keep recovery testing on demo-finote-lab only. A reset request does not prove delivery. Emulator action links are sensitive. Do not copy logs or action codes into reports.
+
+No trusted deletion or full account backup exists. Identity deletion alone would leave records and replay evidence. Before implementing deletion require reauthentication, ownership checks, complete inventory, approved retention, trusted idempotent execution, recovery or cancellation policy, verified completion and restricted audit evidence. No deletion operation is introduced. See [account verification](phase-2f4-profile-account-security.md).

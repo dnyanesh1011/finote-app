@@ -1,5 +1,7 @@
 import "./ledger-hosts.mjs";
-import { createElement as h } from "react";
+import { create } from "react-test-renderer";
+import * as analytics from "../utils/analytics";
+import { act,createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { Statistics } from "../components/statistics";
@@ -34,4 +36,29 @@ it("keeps loading, empty, retry and unconfirmed history states distinct", () => 
   expect(view({ wallets: { ...feed, data: [], loading: true } })).toContain("Loading wallets");
   expect(view({ wallets: { ...feed, data: [], error: "offline" } })).toContain("Try again");
   expect(view({ wallets: { ...feed, data: [] } })).toContain("Your first wallet");
+});
+
+it("reuses partition and report on metadata updates, then recalculates for changed inputs",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const partition=vi.spyOn(analytics,"partition");
+  const aggregate=vi.spyOn(analytics,"report");
+  const {wallets,data}=ledgerFixtures(100);
+  const props={wallets:{...feed,data:wallets},period:"weekly",now:instant};
+  let tree;
+  const render=(rows,cached=false)=>h(Statistics,{...props,transactions:{...feed,data:rows,cached}});
+  try{
+    await act(async()=>{tree=create(render(data));});
+    await act(async()=>tree.update(render(data,true)));
+    expect(JSON.stringify(tree.toJSON())).toContain("Totals may be out of date");
+    expect(partition).toHaveBeenCalledOnce();
+    expect(aggregate).toHaveBeenCalledOnce();
+    await act(async()=>tree.update(render(data.slice(1))));
+    expect(partition).toHaveBeenCalledTimes(2);
+    expect(aggregate).toHaveBeenCalledTimes(2);
+  }finally{
+    await act(async()=>tree?.unmount());
+    partition.mockRestore();
+    aggregate.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
